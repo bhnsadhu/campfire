@@ -205,7 +205,7 @@ export function demoCrew(o = {}) {
       limits: [{ metric: 'runs', max: 50, windowHours: 24 }],
       allowPaid: false,
       enabled: true,
-      roles: ['plan', 'review'],
+      roles: ['plan'],
       options: { usage: 'full', delayMs },
     },
     {

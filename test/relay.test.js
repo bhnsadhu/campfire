@@ -34,7 +34,7 @@ test('plan → build → review relay hands off between three mock agents', asyn
   const events = [];
   const run = await runRelay({ ...base(), steps: DEFAULT_RELAY, connections: demoCrew(), ledger, onEvent: (e) => events.push(e.type) });
   assert.equal(run.status, 'completed');
-  assert.deepEqual(run.steps.map((s) => s.connectionId), ['ember', 'flint', 'ember']);
+  assert.deepEqual(run.steps.map((s) => s.connectionId), ['ember', 'flint', 'kindling']);
   assert.deepEqual(run.steps.map((s) => s.status), ['ok', 'ok', 'ok']);
   // Each step after the first got the previous handoff, first in its context.
   assert.equal(run.steps[0].context?.manifest[0].kind, 'memory');
@@ -140,7 +140,7 @@ test('usage summary shows budget state per agent', async () => {
   const crew = demoCrew();
   await runRelay({ ...base(), steps: DEFAULT_RELAY, connections: crew, ledger });
   const text = renderUsage(usageSummary(crew, ledger.all, Date.now()));
-  assert.match(text, /ember\s+free plan\s+2/);
+  assert.match(text, /ember\s+free plan\s+1/);
   assert.match(text, /runs:50\/1d/);
   assert.match(text, /kindling.*ready/);
 });

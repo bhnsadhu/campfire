@@ -19,7 +19,7 @@ const GROUPS = process.platform !== 'win32';
 
 /**
  * Agents still running. Each runs in its own process group, so a terminal's
- * Ctrl-C no longer reaches them on its own; stop them when campfire exits.
+ * Ctrl-C no longer reaches them on its own; stop them when switchboard exits.
  * @type {Set<number>}
  */
 const live = new Set();
@@ -90,7 +90,7 @@ export async function runProcess(command, args, opts = {}) {
   if (process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(command)) {
     const script = shimTarget(await readFile(command, 'utf8').catch(() => ''), dirname(command));
     if (!script) {
-      return { code: null, stdout: '', stderr: '', timedOut: false, cancelled: false, truncated: false, spawnError: `${command} is a .cmd launcher campfire can't run safely; install the agent's native binary or use WSL` };
+      return { code: null, stdout: '', stderr: '', timedOut: false, cancelled: false, truncated: false, spawnError: `${command} is a .cmd launcher switchboard can't run safely; install the agent's native binary or use WSL` };
     }
     return spawnProcess(process.execPath, [script, ...args], opts);
   }

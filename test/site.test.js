@@ -19,20 +19,20 @@ test('robots.txt blocks AI training crawlers by name and query-string URLs for e
   for (const bot of BLOCKED_BOTS) assert.match(blocked, new RegExp(`^User-agent: ${bot}$`, 'm'), bot);
   assert.match(blocked, /^Disallow: \/$/m);
   assert.match(rest, /^Disallow: \/\*\?$/m);
-  assert.match(rest, /^Sitemap: https:\/\/campfire\.bhanusadhu\.com\/sitemap\.xml$/m);
+  assert.match(rest, /^Sitemap: https:\/\/switchboard\.bhanusadhu\.com\/sitemap\.xml$/m);
 });
 
-test('llms.txt only mentions commands campfire really has', async () => {
+test('llms.txt only mentions commands switchboard really has', async () => {
   const llms = await read('site/llms.txt');
   const cli = await read('src/cli.js');
   const commands = new Set([...cli.matchAll(/case '([a-z-]+)':/g)].map((m) => m[1]));
-  const used = [...llms.matchAll(/`campfire ([a-z-]+)/g)].map((m) => m[1]);
+  const used = [...llms.matchAll(/`switchboard ([a-z-]+)/g)].map((m) => m[1]);
   assert.ok(used.length >= 5);
-  for (const c of used) assert.ok(commands.has(c), `llms.txt mentions "campfire ${c}"`);
+  for (const c of used) assert.ok(commands.has(c), `llms.txt mentions "switchboard ${c}"`);
 });
 
 test('the site build ships the browser core and a sitemap', async () => {
-  const out = await mkdtemp(join(tmpdir(), 'campfire-site-'));
+  const out = await mkdtemp(join(tmpdir(), 'switchboard-site-'));
   try {
     const { pages } = await buildSite(join(out, 'dist'));
     assert.ok(pages.includes(''));
@@ -41,7 +41,7 @@ test('the site build ships the browser core and a sitemap', async () => {
     const core = await readdir(join(out, 'dist', 'core'));
     assert.ok(core.includes('relay.js') && core.includes('mock-adapter.js'));
     const sitemap = await readFile(join(out, 'dist', 'sitemap.xml'), 'utf8');
-    assert.match(sitemap, /<loc>https:\/\/campfire\.bhanusadhu\.com\/<\/loc>/);
+    assert.match(sitemap, /<loc>https:\/\/switchboard\.bhanusadhu\.com\/<\/loc>/);
   } finally {
     await rm(out, { recursive: true, force: true });
   }

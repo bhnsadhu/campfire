@@ -41,7 +41,7 @@ function shortTask(task) {
  */
 export function mockReply(role, task, from, label) {
   const t = shortTask(task);
-  const after = from ? `Picked up the handoff from ${from}.` : 'First one at the fire, so I started from the task.';
+  const after = from ? `Picked up the handoff from ${from}.` : 'First on the line, so I started from the task.';
   switch (role) {
     case 'plan':
       return [
@@ -198,9 +198,9 @@ export function demoCrew(o = {}) {
   const delayMs = o.delayMs ?? 0;
   return [
     {
-      id: 'ember',
+      id: 'alpha',
       provider: 'mock',
-      label: 'Ember (mock planner)',
+      label: 'Alpha (mock planner)',
       billing: 'free',
       limits: [{ metric: 'runs', max: 50, windowHours: 24 }],
       allowPaid: false,
@@ -209,9 +209,9 @@ export function demoCrew(o = {}) {
       options: { usage: 'full', delayMs },
     },
     {
-      id: 'flint',
+      id: 'bravo',
       provider: 'mock',
-      label: 'Flint (mock builder)',
+      label: 'Bravo (mock builder)',
       billing: 'free',
       limits: [{ metric: 'tokens', max: 200_000, windowHours: 5 }],
       allowPaid: false,
@@ -220,9 +220,9 @@ export function demoCrew(o = {}) {
       options: { usage: 'tokens', delayMs },
     },
     {
-      id: 'kindling',
+      id: 'charlie',
       provider: 'mock',
-      label: 'Kindling (mock reviewer)',
+      label: 'Charlie (mock reviewer)',
       billing: 'free',
       limits: [],
       allowPaid: false,

@@ -86,7 +86,7 @@ export function createGemini(deps = {}) {
         'Gemini docs: the unpaid tier was replaced by Antigravity CLI on 2026-06-18',
         'Gemini adapter is built from the docs and not yet tested against a real install',
       ];
-      if (removed.length) notes.push(`campfire removes ${removed.join(', ')} from Gemini's environment (a .gemini/.env file can still set them)`);
+      if (removed.length) notes.push(`switchboard removes ${removed.join(', ')} from Gemini's environment (a .gemini/.env file can still set them)`);
       return availability({ installed: true, version: firstVersion(v.stdout), signedIn: 'unknown', detectedBilling: 'unknown', notes });
     },
 

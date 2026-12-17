@@ -1,8 +1,8 @@
 // @ts-check
 /**
- * What campfire knows about each agent service, with sources and the date it
+ * What switchboard knows about each agent service, with sources and the date it
  * was checked. Facts change; anything not confirmed in official docs says so.
- * Campfire never creates accounts: it only tells you where to sign up.
+ * Switchboard never creates accounts: it only tells you where to sign up.
  */
 
 /**
@@ -15,7 +15,7 @@
  * @property {string} signIn            how to sign in with the vendor's own CLI
  * @property {{ status: 'yes'|'limited'|'no'|'changed'|'unknown', note: string }} freeTier
  * @property {string} usageReporting    what the CLI's machine output includes
- * @property {string} billingCheck      how campfire tells free/subscription from pay-as-you-go
+ * @property {string} billingCheck      how switchboard tells free/subscription from pay-as-you-go
  * @property {'tested-locally'|'source-checked'|'docs-only'|'planned'} adapter
  * @property {string[]} sources
  * @property {string} verifiedOn
@@ -35,7 +35,7 @@ export const PROVIDERS = [
       note: 'Docs list Pro, Max, Ultra, Team and Enterprise plans, Console API keys and cloud providers. No free plan is listed for Claude Code.',
     },
     usageReporting: '`claude -p --output-format json` reports tokens and total_cost_usd, a client-side estimate at list price (not your bill).',
-    billingCheck: '`claude auth status` prints authMethod (claude.ai, api_key, ...) and subscriptionType. Campfire keeps only those fields.',
+    billingCheck: '`claude auth status` prints authMethod (claude.ai, api_key, ...) and subscriptionType. Switchboard keeps only those fields.',
     adapter: 'tested-locally',
     sources: [
       'https://code.claude.com/docs/en/headless',
@@ -80,8 +80,8 @@ export const PROVIDERS = [
       status: 'changed',
       note: 'Docs: "Unpaid tier and Google One users: Gemini CLI was replaced by Antigravity CLI on June 18th, 2026." A Gemini API key free tier is listed at 250 requests/day (Flash only).',
     },
-    usageReporting: '`gemini -p --output-format json` returns response and stats (token usage per model). Exact field names are not documented; campfire reads them defensively.',
-    billingCheck: 'No status command is documented: campfire asks you to confirm billing and removes API-key variables unless paid usage is on.',
+    usageReporting: '`gemini -p --output-format json` returns response and stats (token usage per model). Exact field names are not documented; switchboard reads them defensively.',
+    billingCheck: 'No status command is documented: switchboard asks you to confirm billing and removes API-key variables unless paid usage is on.',
     adapter: 'docs-only',
     sources: [
       'https://geminicli.com/docs/cli/headless',
@@ -101,8 +101,8 @@ export const PROVIDERS = [
       status: 'limited',
       note: 'cursor.com docs now redirect to docs.grok.com. The Free plan lists "Limited Grok Build agent requests" with no published number.',
     },
-    usageReporting: '`grok -p --output-format json` returns one JSON object; its fields are not documented. Campfire reports usage as unknown unless the output contains token fields.',
-    billingCheck: 'No status command is documented: campfire asks you to confirm billing and removes XAI_API_KEY / CURSOR_API_KEY unless paid usage is on.',
+    usageReporting: '`grok -p --output-format json` returns one JSON object; its fields are not documented. Switchboard reports usage as unknown unless the output contains token fields.',
+    billingCheck: 'No status command is documented: switchboard asks you to confirm billing and removes XAI_API_KEY / CURSOR_API_KEY unless paid usage is on.',
     adapter: 'docs-only',
     sources: ['https://docs.grok.com/build/overview', 'https://docs.grok.com/build/cli/headless-scripting', 'https://grok.com/pricing'],
     verifiedOn: '2026-12-17',
@@ -124,7 +124,7 @@ export const PROVIDERS = [
 ];
 
 /**
- * Providers you haven't connected, free ones first. Campfire never signs you up.
+ * Providers you haven't connected, free ones first. Switchboard never signs you up.
  * @param {{ provider: string }[]} connections
  */
 export function suggest(connections) {

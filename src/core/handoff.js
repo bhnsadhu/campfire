@@ -2,7 +2,7 @@
 /**
  * Handoffs: what one agent leaves for the next.
  * Agents are asked to end with a "## Handoff" section; if they don't,
- * campfire falls back to the tail of their reply and says so.
+ * switchboard falls back to the tail of their reply and says so.
  */
 
 /**

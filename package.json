@@ -1,12 +1,12 @@
 {
-  "name": "campfire",
+  "name": "switchboard",
   "version": "0.1.0",
   "private": true,
   "description": "A local hub where your AI coding agents share memory and skills, hand work to each other, and spend your credits honestly.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "campfire": "./src/cli.js"
+    "switchboard": "./src/cli.js"
   },
   "exports": {
     ".": "./src/core/index.js"
@@ -26,7 +26,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bhnsadhu/campfire.git"
+    "url": "git+https://github.com/bhnsadhu/switchboard.git"
   },
   "keywords": [
     "ai-agents",

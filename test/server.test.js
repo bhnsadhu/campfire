@@ -9,7 +9,7 @@ import { openProject, openHome } from '../src/node/store.js';
 import { createUiServer } from '../src/node/server.js';
 import { demoCrew } from '../src/core/mock-adapter.js';
 
-const TOKEN = 'test-token-for-campfire';
+const TOKEN = 'test-token-for-switchboard';
 /** @type {string} */
 let dir;
 /** @type {ReturnType<typeof createUiServer>} */
@@ -18,7 +18,7 @@ let ui;
 let port;
 
 before(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'campfire-server-'));
+  dir = await mkdtemp(join(tmpdir(), 'switchboard-server-'));
   const projectDir = join(dir, 'project');
   const uiDir = join(dir, 'ui');
   await mkdir(projectDir, { recursive: true });
@@ -28,7 +28,7 @@ before(async () => {
   await openProject(projectDir).init();
   const home = join(dir, 'home');
   await openHome(home).saveConnections(demoCrew({ delayMs: 120 }));
-  const app = openApp({ cwd: projectDir, env: { ...process.env, CAMPFIRE_HOME: home } });
+  const app = openApp({ cwd: projectDir, env: { ...process.env, SWITCHBOARD_HOME: home } });
   ui = createUiServer(app, { token: TOKEN, uiDir });
   port = await ui.listen(0);
 });
@@ -111,7 +111,7 @@ test('the API needs the session token', async () => {
   assert.equal((await call('GET', '/api/status', { headers: { authorization: 'Bearer nope' } })).status, 401);
   const r = await call('GET', '/api/status');
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json.connections.map((/** @type {any} */ x) => x.connection.id), ['ember', 'flint', 'kindling']);
+  assert.deepEqual(r.json.connections.map((/** @type {any} */ x) => x.connection.id), ['alpha', 'bravo', 'charlie']);
   assert.equal(r.headers['access-control-allow-origin'], undefined);
 });
 
@@ -120,7 +120,7 @@ test('the terminal link trades the token for a strict, http-only cookie', async 
   const r = await call('GET', `/?t=${TOKEN}`, { auth: false });
   assert.equal(r.status, 303);
   const cookie = String(r.headers['set-cookie']);
-  assert.match(cookie, new RegExp(`^campfire_session_${port}=`), 'one cookie per dashboard port');
+  assert.match(cookie, new RegExp(`^switchboard_session_${port}=`), 'one cookie per dashboard port');
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=Strict/);
   const viaCookie = await call('GET', '/api/status', { auth: false, headers: { cookie: cookie.split(';')[0] } });
@@ -149,12 +149,12 @@ test('memory: add, list, refuse secrets, remove', async () => {
 });
 
 test('connecting from the dashboard keeps the same safety rules', async () => {
-  const ok = await call('POST', '/api/agents', { body: { name: 'mock', id: 'spark', billing: 'free' } });
+  const ok = await call('POST', '/api/agents', { body: { name: 'mock', id: 'delta', billing: 'free' } });
   assert.equal(ok.status, 201);
-  assert.equal(ok.json.connection.id, 'spark');
-  assert.equal((await call('POST', '/api/agents', { body: { name: 'mock', id: 'spark', allowPaid: true } })).status, 400);
+  assert.equal(ok.json.connection.id, 'delta');
+  assert.equal((await call('POST', '/api/agents', { body: { name: 'mock', id: 'delta', allowPaid: true } })).status, 400);
   assert.equal((await call('POST', '/api/agents', { body: { name: 'claude', command: '/tmp/anything' } })).status, 400);
-  assert.equal((await call('DELETE', '/api/agents/spark')).status, 200);
+  assert.equal((await call('DELETE', '/api/agents/delta')).status, 200);
 });
 
 test('runs: edit steps need confirmation, dry runs plan without calling agents', async () => {

@@ -142,7 +142,7 @@ export function settleBilled(usage, c) {
 
 /** @param {string} text */
 function cap(text) {
-  return text.length > OUTPUT_CAP ? `${text.slice(0, OUTPUT_CAP)}\n…[output truncated by campfire]` : text;
+  return text.length > OUTPUT_CAP ? `${text.slice(0, OUTPUT_CAP)}\n…[output truncated by switchboard]` : text;
 }
 
 /**
@@ -369,10 +369,10 @@ export async function runRelay(input) {
         rec.error = null;
         handoff = makeHandoff({ stepId: step.id, role: step.role, connectionId: c.id, text: result.text });
         if (step.permissions === 'edit' && input.enrichHandoff) {
-          // Agents describe their changes; campfire also attaches what actually changed.
+          // Agents describe their changes; switchboard also attaches what actually changed.
           try {
             const extra = await input.enrichHandoff({ step, record: rec, base });
-            if (extra) handoff = { ...handoff, summary: `${handoff.summary}\n\n### What changed (checked by campfire)\n\n${extra}` };
+            if (extra) handoff = { ...handoff, summary: `${handoff.summary}\n\n### What changed (checked by switchboard)\n\n${extra}` };
           } catch {
             rec.warnings.push('could not read the working tree changes for the handoff');
           }

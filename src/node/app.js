@@ -1,5 +1,5 @@
 // @ts-check
-import { campfireHome, findProjectRoot, openHome, openProject } from './store.js';
+import { switchboardHome, findProjectRoot, openHome, openProject } from './store.js';
 import { createAdapters, ALIASES } from '../adapters/index.js';
 import { runRelay, DEFAULT_RELAY } from '../core/relay.js';
 import { headCommit, workingTreeChanges } from './git.js';
@@ -24,7 +24,7 @@ import { UserError } from './errors.js';
 export function openApp({ cwd, env = process.env }) {
   const root = findProjectRoot(cwd, env);
   const project = root ? openProject(root) : null;
-  const home = openHome(campfireHome(env));
+  const home = openHome(switchboardHome(env));
   const adapters = createAdapters({ env });
   return { cwd, root, project, home, adapters, env };
 }
@@ -36,7 +36,7 @@ export function openApp({ cwd, env = process.env }) {
  */
 export function requireProject(app) {
   if (!app.project || !app.root) {
-    throw new UserError('No campfire here yet. Run `campfire init` in your project folder first.');
+    throw new UserError('No switchboard here yet. Run `switchboard init` in your project folder first.');
   }
   return { project: app.project, root: app.root };
 }
@@ -110,12 +110,12 @@ export async function chooseSteps(app, opts, connections) {
   if (steps) {
     return steps.map((s) => ({ ...s, agent: resolveAgent(s.agent ?? 'auto', connections) }));
   }
-  if (opts.pipeline) throw new UserError(`No pipeline "${opts.pipeline}" in .campfire/pipelines/`);
+  if (opts.pipeline) throw new UserError(`No pipeline "${opts.pipeline}" in .switchboard/pipelines/`);
   return DEFAULT_RELAY;
 }
 
 /**
- * Run a relay with everything wired: ledger in ~/.campfire, runs saved in the
+ * Run a relay with everything wired: ledger in ~/.switchboard, runs saved in the
  * project, git changes attached to handoffs.
  * @param {App} app
  * @param {{ task: string, steps: StepSpec[], dryRun?: boolean, signal?: AbortSignal, onEvent?: (e: RelayEvent) => void, maxBudgetUsd?: number, timeoutMs?: number, kind?: string, excludeProviders?: string[] }} opts
@@ -124,7 +124,7 @@ export async function chooseSteps(app, opts, connections) {
 export async function startRun(app, opts) {
   const { project, root } = requireProject(app);
   const all = await app.home.loadConnections();
-  if (all.length === 0) throw new UserError('No agents connected yet. Try `campfire connect claude`, or `campfire demo` to see it work with mock agents.');
+  if (all.length === 0) throw new UserError('No agents connected yet. Try `switchboard connect claude`, or `switchboard demo` to see it work with mock agents.');
   const connections = opts.excludeProviders?.length ? all.filter((c) => !opts.excludeProviders?.includes(c.provider)) : all;
   const [memory, skills] = await Promise.all([project.loadMemory(), project.loadSkills()]);
   const steps = opts.steps.map((s) => ({
@@ -149,7 +149,7 @@ export async function startRun(app, opts) {
       beforeEdit: () => headCommit(root),
       enrichHandoff: ({ base }) => workingTreeChanges(root, base),
       onEvent: (e) => {
-        // Keep the saved run current so `campfire report` and the UI see progress.
+        // Keep the saved run current so `switchboard report` and the UI see progress.
         if (!opts.dryRun && (e.type === 'run:start' || e.type === 'step:end' || e.type === 'step:start')) {
           const snapshot = JSON.parse(JSON.stringify(e.run));
           saving = saving.then(() => project.saveRun(snapshot)).catch(() => {});
@@ -204,7 +204,7 @@ export async function detectInstalled(app, connections) {
 }
 
 /**
- * What `campfire` with no arguments shows, as data.
+ * What `switchboard` with no arguments shows, as data.
  * @param {App} app
  */
 export async function statusSnapshot(app) {
@@ -242,7 +242,7 @@ export async function statusSnapshot(app) {
 
 /**
  * Add or update a connection. Never signs in and never stores credentials:
- * it records what the user told campfire plus what the CLI reports about itself.
+ * it records what the user told switchboard plus what the CLI reports about itself.
  * @param {App} app
  * @param {string} name   agent alias, provider id or existing connection id
  * @param {ConnectOptions} [opts]
@@ -291,7 +291,7 @@ export async function connectAgent(app, name, opts = {}) {
   if (opts.limits !== undefined) conn.limits = !opts.limits || opts.limits.includes('none') ? [] : opts.limits.map(parseLimit);
 
   const adapter = app.adapters[conn.provider];
-  if (!adapter) throw new UserError(`Campfire has no adapter for "${conn.provider}" any more. Remove it with \`campfire disconnect ${conn.id}\`.`);
+  if (!adapter) throw new UserError(`Switchboard has no adapter for "${conn.provider}" any more. Remove it with \`switchboard disconnect ${conn.id}\`.`);
   const a = await adapter.check(conn);
   // What the CLI reports fills in billing for new or unknown connections only;
   // a billing the user chose is kept (and a costlier CLI report blocks routing).

@@ -36,12 +36,12 @@ test('plan → build → review relay hands off between three mock agents', asyn
   const events = [];
   const run = await runRelay({ ...base(), steps: DEFAULT_RELAY, connections: demoCrew(), ledger, onEvent: (e) => events.push(e.type) });
   assert.equal(run.status, 'completed');
-  assert.deepEqual(run.steps.map((s) => s.connectionId), ['ember', 'flint', 'kindling']);
+  assert.deepEqual(run.steps.map((s) => s.connectionId), ['alpha', 'bravo', 'charlie']);
   assert.deepEqual(run.steps.map((s) => s.status), ['ok', 'ok', 'ok']);
   // Each step after the first got the previous handoff, first in its context.
   assert.equal(run.steps[0].context?.manifest[0].kind, 'memory');
   assert.equal(run.steps[1].context?.manifest[0].kind, 'handoff');
-  assert.match(run.steps[1].output, /Picked up the handoff from ember/);
+  assert.match(run.steps[1].output, /Picked up the handoff from alpha/);
   assert.equal(run.steps[1].handoff?.derived, false);
   assert.equal(ledger.all.length, 3);
   assert.deepEqual(events.filter((e) => e.startsWith('run')), ['run:start', 'run:end']);
@@ -54,7 +54,7 @@ test('totals stay honest when an agent reports nothing', async () => {
   const crew = demoCrew();
   const run = await runRelay({
     ...base(),
-    steps: [{ role: 'plan', agent: 'ember' }, { role: 'review', agent: 'kindling' }],
+    steps: [{ role: 'plan', agent: 'alpha' }, { role: 'review', agent: 'charlie' }],
     connections: crew,
     ledger: memLedger(),
   });
@@ -78,24 +78,24 @@ test('a paid account is never used, and the run says why', async () => {
 });
 
 test('out of credits: auto steps move to the next free agent, visibly', async () => {
-  const [ember, flint] = demoCrew();
-  const broke = { ...ember, id: 'broke', roles: ['*'], options: { fail: 'quota' } };
+  const [alpha, bravo] = demoCrew();
+  const broke = { ...alpha, id: 'broke', roles: ['*'], options: { fail: 'quota' } };
   const ledger = memLedger();
-  const run = await runRelay({ ...base(), steps: [{ role: 'build' }], connections: [broke, { ...flint }], ledger });
+  const run = await runRelay({ ...base(), steps: [{ role: 'build' }], connections: [broke, { ...bravo }], ledger });
   assert.equal(run.status, 'completed');
   const s = run.steps[0];
-  assert.deepEqual(s.attempts.map((a) => [a.connectionId, a.outcome]), [['broke', 'quota'], ['flint', 'ok']]);
+  assert.deepEqual(s.attempts.map((a) => [a.connectionId, a.outcome]), [['broke', 'quota'], ['bravo', 'ok']]);
   assert.match(s.routing, /→/);
   // The quota hit is in the ledger, so the next run skips that agent until it resets.
   assert.equal(ledger.all[0].outcome, 'quota');
   assert.ok(ledger.all[0].resetsAt);
-  const next = await runRelay({ ...base(), steps: [{ role: 'build' }], connections: [broke, { ...flint }], ledger });
-  assert.deepEqual(next.steps[0].attempts.map((a) => a.connectionId), ['flint']);
+  const next = await runRelay({ ...base(), steps: [{ role: 'build' }], connections: [broke, { ...bravo }], ledger });
+  assert.deepEqual(next.steps[0].attempts.map((a) => a.connectionId), ['bravo']);
 });
 
 test('pinned agent that runs out of credits fails the run instead of rerouting', async () => {
-  const [ember] = demoCrew();
-  const broke = { ...ember, id: 'broke', roles: ['*'], options: { fail: 'quota' } };
+  const [alpha] = demoCrew();
+  const broke = { ...alpha, id: 'broke', roles: ['*'], options: { fail: 'quota' } };
   const run = await runRelay({ ...base(), steps: [{ role: 'build', agent: 'broke' }, { role: 'review' }], connections: [broke, ...demoCrew()], ledger: memLedger() });
   assert.equal(run.status, 'failed');
   assert.equal(run.steps[0].error?.kind, 'quota');
@@ -132,7 +132,7 @@ test('unknown provider and crashing adapters are reported, not thrown', async ()
   assert.match(r1.steps[0].routing, /no adapter/);
 
   const boom = { id: 'mock', name: 'boom', check: createMockAdapter().check, run: async () => { throw new Error('kaboom'); } };
-  const r2 = await runRelay({ ...base(), adapters: { mock: boom }, steps: [{ role: 'plan', agent: 'ember' }], connections: demoCrew(), ledger: memLedger() });
+  const r2 = await runRelay({ ...base(), adapters: { mock: boom }, steps: [{ role: 'plan', agent: 'alpha' }], connections: demoCrew(), ledger: memLedger() });
   assert.equal(r2.status, 'failed');
   assert.equal(r2.steps[0].error?.message, 'kaboom');
 });
@@ -142,9 +142,9 @@ test('usage summary shows budget state per agent', async () => {
   const crew = demoCrew();
   await runRelay({ ...base(), steps: DEFAULT_RELAY, connections: crew, ledger });
   const text = renderUsage(usageSummary(crew, ledger.all, Date.now()));
-  assert.match(text, /ember\s+free plan\s+1/);
+  assert.match(text, /alpha\s+free plan\s+1/);
   assert.match(text, /runs:50\/1d/);
-  assert.match(text, /kindling.*ready/);
+  assert.match(text, /charlie.*ready/);
 });
 
 test('suggestions skip connected providers and put free tiers first', () => {
@@ -180,9 +180,9 @@ test('usage from an attempt that hit a quota still counts in the run totals', as
       };
     },
   };
-  const [ember, flint] = demoCrew();
-  const broke = { ...ember, id: 'broke', roles: ['*'] };
-  const run = await runRelay({ ...base(), adapters: { mock: partial }, steps: [{ role: 'build' }], connections: [broke, flint], ledger: memLedger() });
+  const [alpha, bravo] = demoCrew();
+  const broke = { ...alpha, id: 'broke', roles: ['*'] };
+  const run = await runRelay({ ...base(), adapters: { mock: partial }, steps: [{ role: 'build' }], connections: [broke, bravo], ledger: memLedger() });
   assert.equal(run.status, 'completed');
   const [first, second] = run.steps[0].attempts;
   assert.equal(first.usage?.inputTokens.value, 700);
@@ -221,5 +221,5 @@ test('an edit step gets the commit it started from, for the handoff diff', async
   assert.equal(run.status, 'completed');
   // Only the build step edits, so only it is snapshotted and enriched.
   assert.deepEqual(bases, ['base-1']);
-  assert.match(run.steps[1].handoff?.summary ?? '', /What changed \(checked by campfire\)[\s\S]*changed files here/);
+  assert.match(run.steps[1].handoff?.summary ?? '', /What changed \(checked by switchboard\)[\s\S]*changed files here/);
 });

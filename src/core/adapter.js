@@ -9,7 +9,7 @@
 /** @typedef {import('./budget.js').Connection} Connection */
 
 /**
- * What campfire could learn about a connection without spending anything.
+ * What switchboard could learn about a connection without spending anything.
  * @typedef {object} Availability
  * @property {boolean | null} installed     null = not checked
  * @property {string | null} version

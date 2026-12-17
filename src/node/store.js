@@ -16,28 +16,28 @@ import { UserError } from './errors.js';
 /** @typedef {import('../core/relay.js').StepSpec} StepSpec */
 
 /**
- * Where campfire keeps things:
- *   <project>/.campfire/   memory, skills, pipelines (commit these), runs (ignored)
- *   ~/.campfire/           connections and the usage ledger (yours, never committed)
+ * Where switchboard keeps things:
+ *   <project>/.switchboard/   memory, skills, pipelines (commit these), runs (ignored)
+ *   ~/.switchboard/           connections and the usage ledger (yours, never committed)
  * No credentials live in either place.
  */
 
-export const PROJECT_DIR = '.campfire';
+export const PROJECT_DIR = '.switchboard';
 
 /** @param {NodeJS.ProcessEnv} env */
-export function campfireHome(env = process.env) {
-  return env.CAMPFIRE_HOME ? resolve(env.CAMPFIRE_HOME) : join(homedir(), '.campfire');
+export function switchboardHome(env = process.env) {
+  return env.SWITCHBOARD_HOME ? resolve(env.SWITCHBOARD_HOME) : join(homedir(), '.switchboard');
 }
 
 /**
- * Nearest folder at or above `start` that has a .campfire directory. Your own
- * settings folder (~/.campfire) doesn't count, or every folder in your home
+ * Nearest folder at or above `start` that has a .switchboard directory. Your own
+ * settings folder (~/.switchboard) doesn't count, or every folder in your home
  * would look like a project once you connect an agent.
  * @param {string} start
  * @param {NodeJS.ProcessEnv} [env]
  */
 export function findProjectRoot(start, env = process.env) {
-  const home = real(campfireHome(env));
+  const home = real(switchboardHome(env));
   let dir = resolve(start);
   for (;;) {
     const candidate = join(dir, PROJECT_DIR);
@@ -61,13 +61,13 @@ function real(path) {
 }
 
 /**
- * Refuse to make a project where campfire keeps your own settings.
+ * Refuse to make a project where switchboard keeps your own settings.
  * @param {string} root
  * @param {NodeJS.ProcessEnv} [env]
  */
 export function assertProjectFolder(root, env = process.env) {
-  if (real(join(resolve(root), PROJECT_DIR)) === real(campfireHome(env))) {
-    throw new UserError(`${resolve(root)} holds campfire's own settings (${campfireHome(env)}), so it can't be a project too. Run \`campfire init\` inside a project folder.`);
+  if (real(join(resolve(root), PROJECT_DIR)) === real(switchboardHome(env))) {
+    throw new UserError(`${resolve(root)} holds switchboard's own settings (${switchboardHome(env)}), so it can't be a project too. Run \`switchboard init\` inside a project folder.`);
   }
 }
 
@@ -110,7 +110,7 @@ export function slugify(text) {
   return slug || 'note';
 }
 
-const GITIGNORE = '# campfire: run logs and local state stay on your machine\nruns/\nlocal/\n';
+const GITIGNORE = '# switchboard: run logs and local state stay on your machine\nruns/\nlocal/\n';
 
 /** @param {string} root project folder */
 export function openProject(root) {
@@ -322,7 +322,7 @@ export function openHome(home) {
 
     /**
      * Note that this process is running agents, until the returned release()
-     * is called. Agents that campfire starts can see campfire's MCP tools; this
+     * is called. Agents that switchboard starts can see switchboard's MCP tools; this
      * registry is how those tools know not to start more agents (no loops).
      * @param {{ kind: string, task?: string }} info
      * @returns {Promise<() => Promise<void>>}

@@ -1,12 +1,12 @@
 {
-  "name": "campfire",
+  "name": "switchboard",
   "version": "0.1.0",
   "description": "Your coding agents share project memory and skills, ask each other for reviews, and stay inside the plans you already pay for.",
   "author": {
-    "name": "campfire contributors"
+    "name": "switchboard contributors"
   },
-  "homepage": "https://github.com/bhnsadhu/campfire",
-  "repository": "https://github.com/bhnsadhu/campfire",
+  "homepage": "https://github.com/bhnsadhu/switchboard",
+  "repository": "https://github.com/bhnsadhu/switchboard",
   "license": "MIT",
   "keywords": [
     "multi-agent",
@@ -17,7 +17,7 @@
     "usage"
   ],
   "mcpServers": {
-    "campfire": {
+    "switchboard": {
       "command": "node",
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/src/cli.js",

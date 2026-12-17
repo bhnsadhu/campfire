@@ -8,7 +8,7 @@ import { createCursor } from './cursor.js';
 /** @typedef {import('../core/adapter.js').Adapter} Adapter */
 
 /**
- * Every adapter campfire ships, keyed by provider id.
+ * Every adapter switchboard ships, keyed by provider id.
  * @param {import('./common.js').AdapterDeps} [deps]
  * @returns {Record<string, Adapter>}
  */

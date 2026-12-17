@@ -1,6 +1,6 @@
 # Code of conduct
 
-Campfire is for everyone who wants their tools to work together. Be kind, be patient, assume good intent, and keep criticism about the work, not the person.
+Switchboard is for everyone who wants their tools to work together. Be kind, be patient, assume good intent, and keep criticism about the work, not the person.
 
 Not okay here: harassment, insults, discrimination, sexual content, threats, and publishing someone's private information.
 

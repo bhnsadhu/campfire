@@ -9,7 +9,7 @@ import { headCommit, workingTreeChanges } from '../src/node/git.js';
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, stdio: 'pipe' }).toString();
 
 async function repo() {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), 'campfire-git-')));
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'switchboard-git-')));
   git(dir, 'init', '-q');
   return dir;
 }
@@ -25,7 +25,7 @@ test('headCommit is null before the first commit and outside a repo', async () =
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-  const plain = await mkdtemp(join(tmpdir(), 'campfire-nogit-'));
+  const plain = await mkdtemp(join(tmpdir(), 'switchboard-nogit-'));
   try {
     assert.equal(await headCommit(plain), null);
     assert.equal(await workingTreeChanges(plain), null);

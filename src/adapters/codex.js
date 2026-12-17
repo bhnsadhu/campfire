@@ -113,7 +113,7 @@ export function createCodex(deps = {}) {
       const status = parseLoginStatus(`${s.stdout}\n${s.stderr}`, s.code, connection.billing);
       /** @type {string[]} */
       const notes = [];
-      if (removed.length) notes.push(`campfire removes ${removed.join(', ')} from Codex's environment so it can't bill the API`);
+      if (removed.length) notes.push(`switchboard removes ${removed.join(', ')} from Codex's environment so it can't bill the API`);
       if (status.how) notes.push(`signed in with ${status.how}`);
       return availability({
         installed: true,

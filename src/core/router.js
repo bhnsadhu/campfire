@@ -52,11 +52,11 @@ export function eligibility(c, a, b, role) {
   const detected = a.detectedBilling;
   if (detected !== 'unknown' && COST_RANK[detected] > COST_RANK[c.billing] && !c.allowPaid) {
     reasons.push(
-      `CLI would bill ${billingLabel(detected)} but this connection is set to ${billingLabel(c.billing)}; campfire never switches to paid usage silently`,
+      `CLI would bill ${billingLabel(detected)} but this connection is set to ${billingLabel(c.billing)}; switchboard never switches to paid usage silently`,
     );
   }
   if (detected === 'unknown' && (c.billing === 'free' || c.billing === 'subscription') && !c.billingConfirmed && c.provider !== 'mock') {
-    reasons.push("can't verify billing from the CLI; check it yourself, then run `campfire connect <id> --confirm-billing`");
+    reasons.push("can't verify billing from the CLI; check it yourself, then run `switchboard connect <id> --confirm-billing`");
   }
   if (b.state === 'blocked') for (const r of b.reasons) reasons.push(r);
   return { eligible: reasons.length === 0, reasons };
@@ -77,7 +77,7 @@ const SPREAD_PENALTY = 1;
 /**
  * Pick the connection for a step. Prefers free over subscription over paid,
  * then the most known headroom, then a second opinion and an even share of the
- * run, then the user's own ordering. Billing tier always wins: campfire never
+ * run, then the user's own ordering. Billing tier always wins: switchboard never
  * picks a costlier plan just to get a different reviewer.
  * @param {object} input
  * @param {{ agent: string, role: string, fallback: 'none'|'free' }} input.step

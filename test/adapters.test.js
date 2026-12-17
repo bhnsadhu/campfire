@@ -20,7 +20,7 @@ function conn(provider, over = {}) {
 }
 
 async function setup(extraEnv = {}) {
-  const dir = await mkdtemp(join(tmpdir(), 'campfire-adapters-'));
+  const dir = await mkdtemp(join(tmpdir(), 'switchboard-adapters-'));
   const log = join(dir, 'calls.jsonl');
   const env = { PATH: `${BIN}${delimiter}${process.env.PATH}`, HOME: dir, FAKE_LOG: log, ...extraEnv };
   const adapters = createAdapters({ env });
@@ -33,7 +33,7 @@ async function setup(extraEnv = {}) {
 }
 
 const req = (connection, over = {}) => ({
-  prompt: '# Campfire relay: step 1 of 1 (plan)\n\nDo it',
+  prompt: '# Switchboard relay: step 1 of 1 (plan)\n\nDo it',
   cwd: process.cwd(),
   permissions: /** @type {'read-only'|'edit'} */ ('read-only'),
   connection,
@@ -79,14 +79,14 @@ test('claude: ANTHROPIC_API_KEY is removed so -p cannot silently bill the API', 
   }
 });
 
-test('every agent campfire starts is marked, so campfire tools inside it cannot start more agents', async () => {
+test('every agent switchboard starts is marked, so switchboard tools inside it cannot start more agents', async () => {
   const s = await setup();
   try {
     await s.adapters['claude-code'].run(req(conn('claude-code')));
     await s.adapters.codex.run(req(conn('codex')));
     const runs = (await s.calls()).filter((x) => x.argv.includes('-p') || x.argv.includes('exec'));
     assert.ok(runs.length >= 2);
-    for (const r of runs) assert.equal(r.env.CAMPFIRE_AGENT, 'set', r.name);
+    for (const r of runs) assert.equal(r.env.SWITCHBOARD_AGENT, 'set', r.name);
   } finally {
     await s.cleanup();
   }
@@ -107,7 +107,7 @@ test('claude: run parses tokens from modelUsage, cost as an estimate', async () 
     assert.match(r.warnings.join(' '), /denied/);
     const call = (await s.calls()).find((c) => c.argv.includes('-p'));
     assert.deepEqual(call.argv.slice(0, 3), ['-p', '--output-format', 'json']);
-    assert.ok(!call.argv.some((a) => a.includes('Campfire relay')), 'prompt goes over stdin, not the command line');
+    assert.ok(!call.argv.some((a) => a.includes('Switchboard relay')), 'prompt goes over stdin, not the command line');
     assert.ok(call.argv.includes('--max-budget-usd'));
     assert.ok(call.argv.includes('--disallowedTools'));
   } finally {
@@ -185,7 +185,7 @@ test('codex: JSONL events become text, tokens and a thread id; cost stays unknow
     const exec = calls.find((call) => call.argv[0] === 'exec');
     assert.deepEqual(exec.argv.slice(0, 4), ['exec', '--json', '--sandbox', 'workspace-write']);
     assert.equal(exec.argv.at(-1), '-', 'prompt goes over stdin');
-    assert.ok(!exec.argv.some((a) => a.includes('Campfire relay')), 'prompt is not on the command line');
+    assert.ok(!exec.argv.some((a) => a.includes('Switchboard relay')), 'prompt is not on the command line');
   } finally {
     await s.cleanup();
   }

@@ -21,4 +21,4 @@ User-agent: *
 Allow: /
 Disallow: /*?
 
-Sitemap: https://campfire.bhanusadhu.com/sitemap.xml
+Sitemap: https://switchboard.bhanusadhu.com/sitemap.xml

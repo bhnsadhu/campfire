@@ -16,7 +16,7 @@ if (mode === 'no-git') { console.error('Not inside a trusted directory and --ski
 // `-` means the prompt arrives on stdin.
 let prompt = '';
 if (argv.at(-1) === '-') { for await (const chunk of process.stdin) prompt += chunk; }
-if (!prompt.startsWith('# Campfire relay')) { console.error('fake codex: expected the prompt on stdin'); process.exit(2); }
+if (!prompt.startsWith('# Switchboard relay')) { console.error('fake codex: expected the prompt on stdin'); process.exit(2); }
 const ev = (e) => console.log(JSON.stringify(e));
 ev({ type: 'thread.started', thread_id: 'thread-abc' });
 ev({ type: 'turn.started' });

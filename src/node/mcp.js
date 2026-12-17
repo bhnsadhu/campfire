@@ -1,11 +1,11 @@
 // @ts-check
-// `campfire mcp`: campfire's tools inside Claude Code, Codex and any other
+// `switchboard mcp`: switchboard's tools inside Claude Code, Codex and any other
 // MCP client, over stdio (newline-delimited JSON-RPC 2.0).
 //
 // Tools read and add shared memory, list skills, show usage, and ask another
 // connected agent for a read-only second opinion. Asking is the only tool that
 // spends anything, so it keeps every relay rule (budgets, no paid fallback)
-// and refuses to run inside an agent campfire itself started: no loops.
+// and refuses to run inside an agent switchboard itself started: no loops.
 import { createInterface } from 'node:readline';
 import { readFile } from 'node:fs/promises';
 import { openApp, startRun, resolveAgent, agentRows, UserError } from './app.js';
@@ -28,14 +28,14 @@ const PROJECT_ARG = {
 
 export const TOOLS = [
   {
-    name: 'campfire_status',
-    title: 'Who is around the fire',
-    description: 'List the coding agents connected to campfire, whether each can take work right now, and why not if it cannot.',
+    name: 'switchboard_status',
+    title: 'Who is on the board',
+    description: 'List the coding agents connected to switchboard, whether each can take work right now, and why not if it cannot.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
-    name: 'campfire_memory',
+    name: 'switchboard_memory',
     title: 'Read shared project memory',
     description: "Read the project's shared memory: notes every connected agent gets (stack, conventions, decisions). Filter by tag or by words in the title or text.",
     inputSchema: {
@@ -50,7 +50,7 @@ export const TOOLS = [
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
-    name: 'campfire_remember',
+    name: 'switchboard_remember',
     title: 'Add to shared project memory',
     description: 'Save a short note to shared project memory so every agent sees it next time. Use for durable facts and decisions, not task progress. Anything that looks like a credential is refused.',
     inputSchema: {
@@ -67,7 +67,7 @@ export const TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
-    name: 'campfire_skills',
+    name: 'switchboard_skills',
     title: 'Shared skills',
     description: 'List the skills shared in this project, or read one in full by name.',
     inputSchema: {
@@ -78,10 +78,10 @@ export const TOOLS = [
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
-    name: 'campfire_ask',
+    name: 'switchboard_ask',
     title: 'Ask another agent',
     description:
-      "Ask another connected coding agent (for example Codex from Claude Code, or Claude Code from Codex) for a second opinion: a review, a plan, or an answer. It reads the project but cannot change files. It uses that agent's own plan, follows the user's campfire limits, and never falls back to paid usage. Can take a few minutes.",
+      "Ask another connected coding agent (for example Codex from Claude Code, or Claude Code from Codex) for a second opinion: a review, a plan, or an answer. It reads the project but cannot change files. It uses that agent's own plan, follows the user's switchboard limits, and never falls back to paid usage. Can take a few minutes.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -97,9 +97,9 @@ export const TOOLS = [
     annotations: { readOnlyHint: true, openWorldHint: true },
   },
   {
-    name: 'campfire_usage',
+    name: 'switchboard_usage',
     title: 'Usage and limits',
-    description: 'How much each connected agent has used through campfire in a recent window, against the limits the user set. Values an agent does not report are shown as unknown.',
+    description: 'How much each connected agent has used through switchboard in a recent window, against the limits the user set. Values an agent does not report are shown as unknown.',
     inputSchema: {
       type: 'object',
       properties: { hours: { type: 'number', description: 'Window in hours (default 24).' } },
@@ -126,7 +126,7 @@ class ToolError extends Error {}
 
 /** @param {string} text */
 function clip(text) {
-  return text.length <= MAX_TEXT ? text : `${text.slice(0, MAX_TEXT)}\n\n[campfire trimmed ${(text.length - MAX_TEXT).toLocaleString('en-US')} more characters; see \`campfire report\` for the full reply]`;
+  return text.length <= MAX_TEXT ? text : `${text.slice(0, MAX_TEXT)}\n\n[switchboard trimmed ${(text.length - MAX_TEXT).toLocaleString('en-US')} more characters; see \`switchboard report\` for the full reply]`;
 }
 
 /**
@@ -169,10 +169,10 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
   /** @param {Record<string, unknown>} args */
   const projectFor = (args) => {
     const cwd = str(args, 'cwd', { max: 4096 });
-    // Looked up on every call, so `campfire init` mid-session is picked up.
+    // Looked up on every call, so `switchboard init` mid-session is picked up.
     const root = findProjectRoot(cwd ?? app.cwd, app.env);
     if (!root) {
-      throw new ToolError(cwd ? `No campfire in ${cwd}. Run \`campfire init\` there first.` : `No campfire in ${app.cwd}. Run \`campfire init\` in the project, or pass "cwd" with the project's folder.`);
+      throw new ToolError(cwd ? `No switchboard in ${cwd}. Run \`switchboard init\` there first.` : `No switchboard in ${app.cwd}. Run \`switchboard init\` in the project, or pass "cwd" with the project's folder.`);
     }
     const scoped = openApp({ cwd: root, env: app.env });
     return { app: { ...scoped, adapters: app.adapters }, project: openProject(root), root };
@@ -187,9 +187,9 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
 
   /** @type {Record<string, (args: Record<string, unknown>, ctx: { id: string | number, progressToken?: string | number }) => Promise<string>>} */
   const handlers = {
-    async campfire_status() {
+    async switchboard_status() {
       const rows = await agentRows(app);
-      if (rows.length === 0) return 'Nobody is connected to campfire yet. The user can run `campfire connect claude` or `campfire connect codex` in a terminal.';
+      if (rows.length === 0) return 'Nobody is connected to switchboard yet. The user can run `switchboard connect claude` or `switchboard connect codex` in a terminal.';
       const me = callerProvider(client.name);
       const lines = rows.map((r) => {
         const c = r.connection;
@@ -198,11 +198,11 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
         return `- ${c.id}: ${c.label}${you}, ${billingLabel(c.billing)}, ${status}`;
       });
       const active = await app.home.listActive();
-      if (active.length) lines.push('', `Campfire is running ${active.length} relay(s) right now, so campfire_ask is paused until they finish.`);
+      if (active.length) lines.push('', `Switchboard is running ${active.length} relay(s) right now, so switchboard_ask is paused until they finish.`);
       return lines.join('\n');
     },
 
-    async campfire_memory(args) {
+    async switchboard_memory(args) {
       const { project } = projectFor(args);
       const tags = strs(args, 'tags');
       const query = str(args, 'query', { max: 200 })?.toLowerCase();
@@ -211,19 +211,19 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
         .filter((m) => visibleTo(m, who))
         .filter((m) => tags.length === 0 || m.tags.some((t) => tags.includes(t)))
         .filter((m) => !query || m.title.toLowerCase().includes(query) || m.body.toLowerCase().includes(query));
-      if (entries.length === 0) return tags.length || query ? 'No shared memory matches that.' : 'No shared memory in this project yet. campfire_remember adds a note.';
+      if (entries.length === 0) return tags.length || query ? 'No shared memory matches that.' : 'No shared memory in this project yet. switchboard_remember adds a note.';
       return clip(entries.map((m) => `## ${m.title}${m.tags.length ? `  (#${m.tags.join(' #')})` : ''}\n\n${m.body.trim()}`).join('\n\n'));
     },
 
-    async campfire_remember(args) {
+    async switchboard_remember(args) {
       const { project } = projectFor(args);
       const title = /** @type {string} */ (str(args, 'title', { required: true, max: 200 }));
       const body = /** @type {string} */ (str(args, 'body', { required: true, max: 20_000 }));
       const entry = await project.saveMemory({ title, body, tags: strs(args, 'tags'), agents: [] });
-      return `Saved "${entry.title}" to shared memory (.campfire/memory/${entry.id}.md). Every connected agent will see it.`;
+      return `Saved "${entry.title}" to shared memory (.switchboard/memory/${entry.id}.md). Every connected agent will see it.`;
     },
 
-    async campfire_skills(args) {
+    async switchboard_skills(args) {
       const { project } = projectFor(args);
       const skills = await project.loadSkills();
       const name = str(args, 'name', { max: 120 });
@@ -236,7 +236,7 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
       return skills.map((s) => `- ${s.name}: ${s.description}`).join('\n');
     },
 
-    async campfire_usage(args) {
+    async switchboard_usage(args) {
       const raw = args.hours;
       if (raw !== undefined && (typeof raw !== 'number' || !Number.isFinite(raw))) throw new ToolError('"hours" must be a number.');
       const hours = Math.min(24 * 30, Math.max(1, Math.round(/** @type {number | undefined} */ (raw) ?? 24)));
@@ -244,7 +244,7 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
       return renderUsage(usageSummary(connections, ledger, Date.now(), hours), hours);
     },
 
-    async campfire_ask(args, ctx) {
+    async switchboard_ask(args, ctx) {
       // Registered first, so a cancel that arrives early still stops it.
       const controller = new AbortController();
       running.set(ctx.id, controller);
@@ -262,12 +262,12 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
    * @param {AbortSignal} signal
    */
   async function ask(args, ctx, signal) {
-    if (env.CAMPFIRE_AGENT === '1') {
-      throw new ToolError('campfire started this agent, so it cannot start another one from here. That keeps agents from calling each other in a loop.');
+    if (env.SWITCHBOARD_AGENT === '1') {
+      throw new ToolError('switchboard started this agent, so it cannot start another one from here. That keeps agents from calling each other in a loop.');
     }
     const active = await app.home.listActive();
     if (active.length) {
-      throw new ToolError(`campfire is already running a relay ("${active[0].task}"), so asks are paused until it finishes. That keeps agents from calling each other in a loop.`);
+      throw new ToolError(`switchboard is already running a relay ("${active[0].task}"), so asks are paused until it finishes. That keeps agents from calling each other in a loop.`);
     }
     const scoped = projectFor(args);
     const question = /** @type {string} */ (str(args, 'question', { required: true, max: 20_000 }));
@@ -311,7 +311,7 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
       ? `${formatMeasured(u.inputTokens, 'tokens')} in, ${formatMeasured(u.outputTokens, 'tokens')} out, billed ${coveredByPlan(u.billedUsd) ? 'to their plan' : formatMeasured(u.billedUsd, 'usd')}`
       : 'usage unknown';
     const totals = run.totals ? ` Total so far ${formatTotal(run.totals.costUsd, 'usd')} at list price.` : '';
-    return clip(`${step.connectionId} answered (${step.routing}):\n\n${step.output.trim()}\n\n---\ncampfire: ${usage}.${totals} Saved as run ${run.id}.`);
+    return clip(`${step.connectionId} answered (${step.routing}):\n\n${step.output.trim()}\n\n---\nswitchboard: ${usage}.${totals} Saved as run ${run.id}.`);
   }
 
   /**
@@ -340,9 +340,9 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
         return reply({
           protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'campfire', title: 'campfire', version },
+          serverInfo: { name: 'switchboard', title: 'switchboard', version },
           instructions:
-            "campfire shares project memory and skills between the user's coding agents and lets you ask another connected agent for a read-only second opinion. Read campfire_memory at the start of a task. Ask before using campfire_ask for anything large: it uses the other agent's plan.",
+            "switchboard shares project memory and skills between the user's coding agents and lets you ask another connected agent for a read-only second opinion. Read switchboard_memory at the start of a task. Ask before using switchboard_ask for anything large: it uses the other agent's plan.",
         });
       }
       case 'ping':
@@ -359,7 +359,7 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
           return reply({ content: [{ type: 'text', text }], isError: false });
         } catch (err) {
           const known = err instanceof ToolError || err instanceof UserError || /** @type {Error} */ (err)?.name === 'SecretDetectedError';
-          const text = known ? /** @type {Error} */ (err).message : `campfire hit an unexpected error: ${/** @type {Error} */ (err)?.message ?? err}`;
+          const text = known ? /** @type {Error} */ (err).message : `switchboard hit an unexpected error: ${/** @type {Error} */ (err)?.message ?? err}`;
           return reply({ content: [{ type: 'text', text }], isError: true });
         }
       }
@@ -400,7 +400,7 @@ export async function serveStdio(o = {}) {
     const work = Promise.all(messages.map((m) => mcp.handle(m))).then((responses) => {
       const out = responses.filter((r) => r !== null);
       if (out.length) send(Array.isArray(msg) ? out : out[0]);
-    }).catch((err) => process.stderr.write(`campfire mcp: ${err?.stack ?? err}\n`));
+    }).catch((err) => process.stderr.write(`switchboard mcp: ${err?.stack ?? err}\n`));
     pending.push(work);
   }
   await Promise.allSettled(pending);

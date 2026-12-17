@@ -19,7 +19,7 @@ let projectDir;
 let home;
 
 before(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'campfire-mcp-'));
+  dir = await mkdtemp(join(tmpdir(), 'switchboard-mcp-'));
   projectDir = join(dir, 'project');
   home = join(dir, 'home');
   await mkdir(projectDir, { recursive: true });
@@ -41,8 +41,8 @@ after(async () => {
  * @param {{ client?: string, env?: NodeJS.ProcessEnv, notify?: (m: any) => void }} [o]
  */
 async function session(o = {}) {
-  const env = { ...process.env, CAMPFIRE_HOME: home, ...(o.env ?? {}) };
-  delete env.CAMPFIRE_AGENT;
+  const env = { ...process.env, SWITCHBOARD_HOME: home, ...(o.env ?? {}) };
+  delete env.SWITCHBOARD_AGENT;
   Object.assign(env, o.env ?? {});
   const app = openApp({ cwd: projectDir, env });
   const mcp = createMcpHandler({ app, env, notify: o.notify, version: '9.9.9' });
@@ -59,11 +59,11 @@ async function session(o = {}) {
 }
 
 test('initialize negotiates a version it supports and names itself', async () => {
-  const app = openApp({ cwd: projectDir, env: { ...process.env, CAMPFIRE_HOME: home } });
+  const app = openApp({ cwd: projectDir, env: { ...process.env, SWITCHBOARD_HOME: home } });
   const mcp = createMcpHandler({ app, version: '1.2.3' });
   const ok = /** @type {any} */ (await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', clientInfo: { name: 'claude-code' } } }));
   assert.equal(ok.result.protocolVersion, '2025-03-26');
-  assert.equal(ok.result.serverInfo.name, 'campfire');
+  assert.equal(ok.result.serverInfo.name, 'switchboard');
   assert.equal(ok.result.serverInfo.version, '1.2.3');
   assert.ok(ok.result.capabilities.tools);
   const future = /** @type {any} */ (await mcp.handle({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '2099-01-01' } }));
@@ -95,43 +95,43 @@ test('callers are recognised from their client name', () => {
 
 test('memory respects per-agent scoping', async () => {
   const asCodex = await session({ client: 'codex-mcp-client' });
-  const codexView = await asCodex.tool('campfire_memory');
+  const codexView = await asCodex.tool('switchboard_memory');
   assert.match(codexView.text, /Stack/);
   assert.match(codexView.text, /Codex only/);
   const asClaude = await session({ client: 'claude-code' });
-  const claudeView = await asClaude.tool('campfire_memory');
+  const claudeView = await asClaude.tool('switchboard_memory');
   assert.match(claudeView.text, /Stack/);
   assert.doesNotMatch(claudeView.text, /Codex only/);
-  const tagged = await asClaude.tool('campfire_memory', { tags: ['nothing'] });
+  const tagged = await asClaude.tool('switchboard_memory', { tags: ['nothing'] });
   assert.match(tagged.text, /No shared memory matches/);
 });
 
 test('remember saves notes and refuses credentials', async () => {
   const { tool } = await session();
-  const saved = await tool('campfire_remember', { title: 'Package manager', body: 'npm, no lockfile changes without asking.' });
+  const saved = await tool('switchboard_remember', { title: 'Package manager', body: 'npm, no lockfile changes without asking.' });
   assert.equal(saved.isError, false);
-  assert.match((await tool('campfire_memory', { query: 'lockfile' })).text, /Package manager/);
-  const secret = await tool('campfire_remember', { title: 'Key', body: `ANTHROPIC_API_KEY=sk-ant-api03-${'x'.repeat(40)}` });
+  assert.match((await tool('switchboard_memory', { query: 'lockfile' })).text, /Package manager/);
+  const secret = await tool('switchboard_remember', { title: 'Key', body: `ANTHROPIC_API_KEY=sk-ant-api03-${'x'.repeat(40)}` });
   assert.equal(secret.isError, true);
-  const missing = await tool('campfire_remember', { title: 'No body' });
+  const missing = await tool('switchboard_remember', { title: 'No body' });
   assert.equal(missing.isError, true);
 });
 
 test('skills list and read', async () => {
   const { tool } = await session();
-  assert.match((await tool('campfire_skills')).text, /test-first: Write the failing test first/);
-  assert.match((await tool('campfire_skills', { name: 'test-first' })).text, /Reproduce/);
-  assert.equal((await tool('campfire_skills', { name: 'missing' })).isError, true);
+  assert.match((await tool('switchboard_skills')).text, /test-first: Write the failing test first/);
+  assert.match((await tool('switchboard_skills', { name: 'test-first' })).text, /Reproduce/);
+  assert.equal((await tool('switchboard_skills', { name: 'missing' })).isError, true);
 });
 
 test('ask gets a read-only answer from another agent, with usage and progress', async () => {
   /** @type {any[]} */
   const notes = [];
   const { tool } = await session({ notify: (m) => notes.push(m) });
-  const r = await tool('campfire_ask', { question: 'Is the footer accessible?', role: 'review' }, { progressToken: 'p1' });
+  const r = await tool('switchboard_ask', { question: 'Is the footer accessible?', role: 'review' }, { progressToken: 'p1' });
   assert.equal(r.isError, false, r.text);
-  assert.match(r.text, /^kindling answered/);
-  assert.match(r.text, /campfire: .*Saved as run/);
+  assert.match(r.text, /^charlie answered/);
+  assert.match(r.text, /switchboard: .*Saved as run/);
   assert.ok(notes.some((n) => n.method === 'notifications/progress' && n.params.progressToken === 'p1'));
   const run = await openProject(projectDir).loadRun('last');
   assert.equal(run?.steps[0].permissions, 'read-only');
@@ -140,37 +140,37 @@ test('ask gets a read-only answer from another agent, with usage and progress', 
 
 test('ask names the agent it wants and reports when nobody can answer', async () => {
   const { tool } = await session();
-  const r = await tool('campfire_ask', { question: 'Quick plan?', agent: 'sage', role: 'plan' });
+  const r = await tool('switchboard_ask', { question: 'Quick plan?', agent: 'sage', role: 'plan' });
   assert.match(r.text, /^sage answered/);
-  const nobody = await tool('campfire_ask', { question: 'Hi', agent: 'not-connected' });
+  const nobody = await tool('switchboard_ask', { question: 'Hi', agent: 'not-connected' });
   assert.equal(nobody.isError, true);
   assert.match(nobody.text, /No connected agent called/);
 });
 
 test('a cancel that arrives right away stops the ask before any agent starts', async () => {
-  const app = openApp({ cwd: projectDir, env: { ...process.env, CAMPFIRE_HOME: home } });
-  const mcp = createMcpHandler({ app, env: { CAMPFIRE_HOME: home } });
+  const app = openApp({ cwd: projectDir, env: { ...process.env, SWITCHBOARD_HOME: home } });
+  const mcp = createMcpHandler({ app, env: { SWITCHBOARD_HOME: home } });
   await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-code' } } });
-  const pending = mcp.handle({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'campfire_ask', arguments: { question: 'Review?', role: 'review' } } });
+  const pending = mcp.handle({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'switchboard_ask', arguments: { question: 'Review?', role: 'review' } } });
   await mcp.handle({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 7 } });
   const r = /** @type {any} */ (await pending);
   assert.equal(r.result.isError, true);
   assert.match(r.result.content[0].text, /Cancel/i);
 });
 
-test('ask refuses to start agents from inside a campfire-started agent', async () => {
-  const { tool } = await session({ env: { CAMPFIRE_AGENT: '1' } });
-  const r = await tool('campfire_ask', { question: 'loop?' });
+test('ask refuses to start agents from inside a switchboard-started agent', async () => {
+  const { tool } = await session({ env: { SWITCHBOARD_AGENT: '1' } });
+  const r = await tool('switchboard_ask', { question: 'loop?' });
   assert.equal(r.isError, true);
   assert.match(r.text, /loop/);
-  assert.equal((await tool('campfire_memory')).isError, false, 'reading memory still works');
+  assert.equal((await tool('switchboard_memory')).isError, false, 'reading memory still works');
 });
 
 test('ask waits while a relay is running', async () => {
   const release = await openHome(home).registerActive({ kind: 'relay', task: 'Build the footer' });
   try {
     const { tool } = await session();
-    const r = await tool('campfire_ask', { question: 'Review?' });
+    const r = await tool('switchboard_ask', { question: 'Review?' });
     assert.equal(r.isError, true);
     assert.match(r.text, /Build the footer/);
   } finally {
@@ -185,9 +185,9 @@ test('a relay left behind by a crashed process does not block asks', async () =>
   assert.deepEqual(await readdir(join(home, 'active')), []);
 });
 
-test('campfire mcp speaks newline-delimited JSON-RPC on stdout only', async () => {
-  const env = { ...process.env, CAMPFIRE_HOME: home, NO_COLOR: '1' };
-  delete env.CAMPFIRE_AGENT;
+test('switchboard mcp speaks newline-delimited JSON-RPC on stdout only', async () => {
+  const env = { ...process.env, SWITCHBOARD_HOME: home, NO_COLOR: '1' };
+  delete env.SWITCHBOARD_AGENT;
   const child = spawn(process.execPath, [CLI, 'mcp'], { cwd: projectDir, env, stdio: ['pipe', 'pipe', 'pipe'] });
   let stdout = '';
   child.stdout.on('data', (d) => (stdout += d));
@@ -195,7 +195,7 @@ test('campfire mcp speaks newline-delimited JSON-RPC on stdout only', async () =
   send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-code', version: 'test' } } });
   send({ jsonrpc: '2.0', method: 'notifications/initialized' });
   send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-  send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'campfire_memory', arguments: {} } });
+  send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'switchboard_memory', arguments: {} } });
   child.stdin.write('not json\n');
   await new Promise((r) => setTimeout(r, 600));
   child.stdin.end();
@@ -203,7 +203,7 @@ test('campfire mcp speaks newline-delimited JSON-RPC on stdout only', async () =
   assert.equal(code, 0);
   const lines = stdout.trim().split('\n');
   const messages = lines.map((l) => JSON.parse(l));
-  assert.equal(messages.find((m) => m.id === 1)?.result.serverInfo.name, 'campfire');
+  assert.equal(messages.find((m) => m.id === 1)?.result.serverInfo.name, 'switchboard');
   assert.ok(messages.find((m) => m.id === 2)?.result.tools.length >= 6);
   assert.match(messages.find((m) => m.id === 3)?.result.content[0].text, /Stack/);
   assert.equal(messages.find((m) => m.id === null)?.error.code, -32700);

@@ -1,5 +1,5 @@
 {
-  "name": "campfire",
+  "name": "switchboard",
   "version": "0.1.0",
   "description": "Your coding agents share project memory and skills, ask each other for reviews, and stay inside the plans you already pay for.",
   "keywords": [
@@ -12,11 +12,11 @@
   ],
   "skills": "./skills",
   "mcpServers": {
-    "campfire": {
+    "switchboard": {
       "command": "npx",
       "args": [
         "-y",
-        "github:bhnsadhu/campfire",
+        "github:bhnsadhu/switchboard",
         "mcp"
       ],
       "startup_timeout_sec": 60,
@@ -24,12 +24,12 @@
     }
   },
   "interface": {
-    "displayName": "campfire",
+    "displayName": "switchboard",
     "shortDescription": "Shared memory, shared skills and second opinions across your coding agents",
-    "websiteURL": "https://github.com/bhnsadhu/campfire",
+    "websiteURL": "https://github.com/bhnsadhu/switchboard",
     "defaultPrompt": [
       "Ask another agent to review my changes",
-      "What does campfire know about this project?",
+      "What does switchboard know about this project?",
       "How much usage do my agents have left?"
     ]
   }

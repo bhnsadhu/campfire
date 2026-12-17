@@ -9,7 +9,7 @@ import { unknown, sumMeasured, formatTotal } from './measure.js';
  *   free          no payment method involved (free plan / free tier)
  *   subscription  flat plan the user already pays for; extra usage beyond it may bill
  *   api-key       pay-as-you-go: every token costs money
- *   unknown       campfire cannot tell, so it treats it as possibly paid
+ *   unknown       switchboard cannot tell, so it treats it as possibly paid
  */
 
 /**
@@ -77,7 +77,7 @@ export function totalUsage(usages) {
  * Why `billedUsd` is unknown for a step on a flat plan. It is a known state, not a
  * missing report: the plan covers the usage, and only the provider sees any extra bill.
  */
-export const COVERED_BY_PLAN = 'covered by your plan; any extra usage beyond it is billed by the provider and campfire cannot see that bill';
+export const COVERED_BY_PLAN = 'covered by your plan; any extra usage beyond it is billed by the provider and switchboard cannot see that bill';
 
 /** @param {Measured} m */
 export function coveredByPlan(m) {

@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Measured values. Every number campfire shows carries where it came from,
+ * Measured values. Every number switchboard shows carries where it came from,
  * and a value nobody reported stays "unknown" instead of becoming 0.
  *
  * Browser-safe: no Node imports in src/core.
@@ -8,9 +8,9 @@
 
 /**
  * @typedef {'counted'|'reported'|'declared'|'estimated'} MeasureSource
- *   counted   campfire counted it itself (runs, characters)
+ *   counted   switchboard counted it itself (runs, characters)
  *   reported  the agent's CLI printed it (token counts)
- *   declared  the user told campfire (plan limits, free tier)
+ *   declared  the user told switchboard (plan limits, free tier)
  *   estimated a client-side estimate (e.g. Claude Code's total_cost_usd)
  * @typedef {{ known: true, value: number, source: MeasureSource }} KnownValue
  * @typedef {{ known: false, reason: string }} UnknownValue

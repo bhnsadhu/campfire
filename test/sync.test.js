@@ -10,7 +10,7 @@ import { parseFrontmatter } from '../src/core/frontmatter.js';
 const skill = (name, description = `Use ${name}`, body = `Steps for ${name}.`) => ({ name, description, body });
 
 async function tmp() {
-  const root = await mkdtemp(join(tmpdir(), 'campfire-sync-'));
+  const root = await mkdtemp(join(tmpdir(), 'switchboard-sync-'));
   return { root, done: () => rm(root, { recursive: true, force: true }) };
 }
 
@@ -65,7 +65,7 @@ test('a skill you wrote yourself is never overwritten or removed', async () => {
   }
 });
 
-test('changes and removals only touch copies campfire wrote', async () => {
+test('changes and removals only touch copies switchboard wrote', async () => {
   const t = await tmp();
   try {
     await syncSkillFolders({ root: t.root, skills: [skill('a'), skill('b')], targets: ['claude'], write: true });

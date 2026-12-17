@@ -1,5 +1,5 @@
 name: Something's broken
-description: Campfire did something wrong or confusing
+description: Switchboard did something wrong or confusing
 labels: [bug]
 body:
   - type: textarea
@@ -13,13 +13,13 @@ body:
     id: output
     attributes:
       label: Output
-      description: Paste the output. Campfire never prints credentials, but check before you paste anyway.
+      description: Paste the output. Switchboard never prints credentials, but check before you paste anyway.
       render: shell
   - type: input
     id: version
     attributes:
       label: Versions
-      description: Output of `campfire --version`, `node --version`, and the agent CLI's version if one is involved.
+      description: Output of `switchboard --version`, `node --version`, and the agent CLI's version if one is involved.
     validations:
       required: true
   - type: dropdown

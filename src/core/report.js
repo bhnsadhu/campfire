@@ -35,7 +35,7 @@ const STATUS_MARK = { ok: '✓', failed: '✗', blocked: '■', skipped: '·', p
  */
 export function renderRun(run) {
   const lines = [];
-  lines.push(`campfire run ${run.id}  ${run.status}${run.dryRun ? ' (dry run: no agent was called)' : ''}`);
+  lines.push(`switchboard run ${run.id}  ${run.status}${run.dryRun ? ' (dry run: no agent was called)' : ''}`);
   lines.push(`task: ${run.task.split('\n')[0]}`);
   lines.push('');
   /** @type {string[][]} */
@@ -128,7 +128,7 @@ export function usageSummary(connections, ledger, now, windowHours = 24) {
  * @param {number} windowHours
  */
 export function renderUsage(summary, windowHours = 24) {
-  if (summary.length === 0) return 'No agents connected yet. Try `campfire connect --help`.';
+  if (summary.length === 0) return 'No agents connected yet. Try `switchboard connect --help`.';
   /** @type {string[][]} */
   const rows = [['agent', 'billing', `runs ${windowHours}h`, 'tokens', 'cost (list)', 'billed', 'limits', 'status']];
   for (const { connection: c, runs, totals, billed, budget } of summary) {

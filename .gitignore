@@ -3,9 +3,9 @@ node_modules/
 dist/
 coverage/
 
-# campfire's own local state when dogfooding in this repo
-.campfire/runs/
-.campfire/local/
+# switchboard's own local state when dogfooding in this repo
+.switchboard/runs/
+.switchboard/local/
 
 # secrets: never commit
 .env

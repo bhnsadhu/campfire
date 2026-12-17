@@ -19,7 +19,7 @@ export function palette(on) {
     on,
     bold: wrap('1', '22'),
     dim: wrap('2', '22'),
-    ember: wrap('38;5;208', '39'),
+    amber: wrap('38;5;208', '39'),
     green: wrap('32', '39'),
     red: wrap('31', '39'),
     yellow: wrap('33', '39'),
@@ -29,7 +29,7 @@ export function palette(on) {
 
 /** @typedef {ReturnType<typeof palette>} Palette */
 
-export const FLAME = '🔥';
+export const MARK = '◉';
 
 /**
  * @param {string} text

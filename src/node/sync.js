@@ -12,7 +12,7 @@ import { UserError } from './errors.js';
 
 /**
  * Write shared memory into each agent's own context file, inside a managed
- * block, so agents that are opened directly (not through campfire) know it too.
+ * block, so agents that are opened directly (not through switchboard) know it too.
  * Text outside the block is never touched.
  *
  *   AGENTS.md  read by Codex and Cursor; Gemini CLI can be configured to read it
@@ -20,8 +20,8 @@ import { UserError } from './errors.js';
  *   GEMINI.md  read by Gemini CLI by default
  */
 
-export const BEGIN = '<!-- campfire:begin (managed by campfire sync; edit .campfire/memory instead) -->';
-export const END = '<!-- campfire:end -->';
+export const BEGIN = '<!-- switchboard:begin (managed by switchboard sync; edit .switchboard/memory instead) -->';
+export const END = '<!-- switchboard:end -->';
 
 /**
  * skills: the folder that agent reads Agent Skills from (checked 2026-12-17):
@@ -35,13 +35,13 @@ export const TARGETS = {
   gemini: { file: 'GEMINI.md', providers: ['gemini'], skills: '.agents/skills' },
 };
 
-/** Marks a skill folder campfire wrote, so it never overwrites one you wrote. */
-export const SKILL_MARK = '<!-- campfire:managed (copied from .campfire/skills by campfire sync; edit it there) -->';
+/** Marks a skill folder switchboard wrote, so it never overwrites one you wrote. */
+export const SKILL_MARK = '<!-- switchboard:managed (copied from .switchboard/skills by switchboard sync; edit it there) -->';
 const MAX_DESCRIPTION = 1024;
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** Text from memory can't close or open campfire's block. */
-const unmark = (/** @type {string} */ text) => text.replace(/campfire:(begin|end|managed)/g, 'campfire-$1');
+/** Text from memory can't close or open switchboard's block. */
+const unmark = (/** @type {string} */ text) => text.replace(/switchboard:(begin|end|managed)/g, 'switchboard-$1');
 
 /**
  * @param {MemoryEntry[]} memory
@@ -51,11 +51,11 @@ const unmark = (/** @type {string} */ text) => text.replace(/campfire:(begin|end
  */
 export function renderBlock(memory, skills, audience) {
   const visible = memory.filter((m) => m.agents.length === 0 || m.agents.some((a) => audience.includes(a)));
-  const lines = [BEGIN, '## Shared project memory (campfire)', ''];
+  const lines = [BEGIN, '## Shared project memory (switchboard)', ''];
   if (visible.length === 0) lines.push('_No shared memory yet._', '');
   for (const m of visible) lines.push(`### ${unmark(m.title)}`, '', unmark(m.body.trim()), '');
   if (skills.length) {
-    lines.push('### Skills', '', 'Full instructions live in `.campfire/skills/<name>/SKILL.md`.', '');
+    lines.push('### Skills', '', 'Full instructions live in `.switchboard/skills/<name>/SKILL.md`.', '');
     for (const s of skills) lines.push(`- **${s.name}**: ${unmark(s.description)}`);
     lines.push('');
   }
@@ -110,7 +110,7 @@ export function renderSkill(skill) {
 
 /**
  * Copy shared skills into each agent's own skills folder, so agents opened
- * directly can use them too. Only folders campfire wrote are ever changed or
+ * directly can use them too. Only folders switchboard wrote are ever changed or
  * removed; a skill of yours with the same name is left alone and reported.
  * @param {object} input
  * @param {string} input.root
@@ -145,7 +145,7 @@ export async function syncSkillFolders({ root, skills, targets, write }) {
       const next = renderSkill(skill);
       const current = existsSync(file) ? await readFile(file, 'utf8') : null;
       if (current !== null && !current.includes(SKILL_MARK)) {
-        results.push({ dir, skill: skill.name, action: 'kept-yours', reason: 'a skill with this name already exists and was not written by campfire', written: false });
+        results.push({ dir, skill: skill.name, action: 'kept-yours', reason: 'a skill with this name already exists and was not written by switchboard', written: false });
         continue;
       }
       if (current === null && existsSync(join(base, skill.name))) {
@@ -156,7 +156,7 @@ export async function syncSkillFolders({ root, skills, targets, write }) {
       if (write && action !== 'up-to-date') await writeAtomic(file, next);
       results.push({ dir, skill: skill.name, action, written: write && action !== 'up-to-date' });
     }
-    // Copies of skills that were removed from .campfire/skills.
+    // Copies of skills that were removed from .switchboard/skills.
     let entries = [];
     try {
       entries = await readdir(base, { withFileTypes: true });

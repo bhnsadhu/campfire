@@ -1,10 +1,10 @@
 {
-  "name": "campfire",
-  "owner": { "name": "campfire" },
-  "description": "campfire for Claude Code and Codex",
+  "name": "switchboard",
+  "owner": { "name": "switchboard" },
+  "description": "switchboard for Claude Code and Codex",
   "plugins": [
     {
-      "name": "campfire",
+      "name": "switchboard",
       "source": "./",
       "description": "Shared memory and skills across your coding agents, and second opinions from the other one."
     }

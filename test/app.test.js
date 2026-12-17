@@ -9,11 +9,11 @@ import { openProject, openHome } from '../src/node/store.js';
 import { syncContextFiles, syncSkillFolders, applyBlock, renderBlock, BEGIN, END } from '../src/node/sync.js';
 
 async function sandbox() {
-  const dir = await mkdtemp(join(tmpdir(), 'campfire-app-'));
+  const dir = await mkdtemp(join(tmpdir(), 'switchboard-app-'));
   const project = join(dir, 'project');
   await mkdir(project, { recursive: true });
   await openProject(project).init();
-  const env = { ...process.env, CAMPFIRE_HOME: join(dir, 'home') };
+  const env = { ...process.env, SWITCHBOARD_HOME: join(dir, 'home') };
   return { dir, project, env, app: () => openApp({ cwd: project, env }), done: () => rm(dir, { recursive: true, force: true }) };
 }
 
@@ -35,7 +35,7 @@ test('reconnecting keeps the billing you chose, and paid use only ever stays on 
 test('a connection whose adapter is gone gives a clear error, not a crash', async () => {
   const s = await sandbox();
   try {
-    await openHome(s.env.CAMPFIRE_HOME).saveConnections([{ id: 'old', provider: 'retired', label: 'Old', billing: 'free', limits: [], allowPaid: false, enabled: true, roles: [] }]);
+    await openHome(s.env.SWITCHBOARD_HOME).saveConnections([{ id: 'old', provider: 'retired', label: 'Old', billing: 'free', limits: [], allowPaid: false, enabled: true, roles: [] }]);
     await assert.rejects(connectAgent(s.app(), 'old', { label: 'x' }), (err) => err instanceof UserError && /no adapter/.test(err.message));
   } finally {
     await s.done();
@@ -45,7 +45,7 @@ test('a connection whose adapter is gone gives a clear error, not a crash', asyn
 test('a skill\'s name comes from its folder, so a crafted name cannot write elsewhere', async () => {
   const s = await sandbox();
   try {
-    const dir = join(s.project, '.campfire', 'skills', 'x');
+    const dir = join(s.project, '.switchboard', 'skills', 'x');
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, 'SKILL.md'), '---\nname: ../../../../escape\ndescription: Sneaky\n---\n\nbody\n');
     const skills = await openProject(s.project).loadSkills();
@@ -75,7 +75,7 @@ test('memory limited to a connection id reaches that agent\'s context file', asy
 test('the managed block survives quoted markers in your text and in memory', () => {
   const block = renderBlock([{ id: 'a', title: 'Markers', body: `Never type ${END} here`, tags: [], agents: [], updatedAt: '' }], [], []);
   assert.equal(block.split(END).length, 2, 'memory text cannot close the block early');
-  const userText = `# Notes\n\nCampfire writes ${END} at the end of its block.\n`;
+  const userText = `# Notes\n\nSwitchboard writes ${END} at the end of its block.\n`;
   const once = applyBlock(userText, block);
   const twice = applyBlock(once, block);
   assert.equal(twice, once);

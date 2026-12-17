@@ -1,5 +1,5 @@
 // @ts-check
-// The local dashboard server behind `campfire ui`.
+// The local dashboard server behind `switchboard ui`.
 //
 // It only ever listens on 127.0.0.1 and treats every request as hostile until
 // proven otherwise: the Host header must name this server (stops DNS
@@ -204,7 +204,7 @@ export function createUiServer(initialApp, opts = {}) {
   /** @type {Set<string>} */
   let allowedHosts = new Set();
   // Cookies are shared across ports on one host, so each dashboard gets its own name.
-  let cookieName = 'campfire_session';
+  let cookieName = 'switchboard_session';
 
   /**
    * @param {string} event
@@ -336,7 +336,7 @@ export function createUiServer(initialApp, opts = {}) {
         const body = await readJson(req);
         const name = optString(body.name, 'name', 60);
         if (!name) throw new HttpError(400, 'Say which agent: name is claude, codex, gemini, cursor or an existing id.');
-        if ('command' in body) throw new HttpError(400, 'Custom binaries can only be set from the terminal: campfire connect --command.');
+        if ('command' in body) throw new HttpError(400, 'Custom binaries can only be set from the terminal: switchboard connect --command.');
         checks.clear();
         const result = await connectAgent(app, name, {
           id: optString(body.id, 'id', 40),
@@ -513,12 +513,12 @@ export function createUiServer(initialApp, opts = {}) {
   /** @param {Req} req @param {Res} res */
   const handle = async (req, res) => {
     const host = String(req.headers.host ?? '');
-    if (!allowedHosts.has(host)) throw new HttpError(421, 'Wrong host. Open the link campfire printed in your terminal.');
+    if (!allowedHosts.has(host)) throw new HttpError(421, 'Wrong host. Open the link switchboard printed in your terminal.');
     const url = new URL(req.url ?? '/', `http://${host}`);
 
     if (url.pathname === '/' && url.searchParams.has('t')) {
       const given = url.searchParams.get('t') ?? '';
-      if (!sameSecret(given, token)) throw new HttpError(401, 'That link has expired. Run `campfire ui` again and use the new link.');
+      if (!sameSecret(given, token)) throw new HttpError(401, 'That link has expired. Run `switchboard ui` again and use the new link.');
       res.writeHead(303, {
         location: '/',
         'set-cookie': `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/`,
@@ -530,8 +530,8 @@ export function createUiServer(initialApp, opts = {}) {
     }
 
     if (!authed(req)) {
-      if (url.pathname.startsWith('/api/')) throw new HttpError(401, 'Not signed in to this dashboard. Use the link from `campfire ui`.');
-      return sendHtml(res, 401, '<!doctype html><meta charset="utf-8"><title>campfire</title><p>Open the dashboard with the link <code>campfire ui</code> printed in your terminal.</p>');
+      if (url.pathname.startsWith('/api/')) throw new HttpError(401, 'Not signed in to this dashboard. Use the link from `switchboard ui`.');
+      return sendHtml(res, 401, '<!doctype html><meta charset="utf-8"><title>switchboard</title><p>Open the dashboard with the link <code>switchboard ui</code> printed in your terminal.</p>');
     }
 
     if (url.pathname.startsWith('/api/')) return api(req, res, url);
@@ -542,7 +542,7 @@ export function createUiServer(initialApp, opts = {}) {
       return await sendFile(res, uiDir, rel);
     } catch (err) {
       if (rel === '/index.html' && err instanceof HttpError && err.status === 404) {
-        return sendHtml(res, 200, '<!doctype html><meta charset="utf-8"><title>campfire</title><p>The campfire dashboard is not built yet. The local API is running at <code>/api/status</code>.</p>');
+        return sendHtml(res, 200, '<!doctype html><meta charset="utf-8"><title>switchboard</title><p>The switchboard dashboard is not built yet. The local API is running at <code>/api/status</code>.</p>');
       }
       throw err;
     }
@@ -555,7 +555,7 @@ export function createUiServer(initialApp, opts = {}) {
       if (err instanceof UserError) return sendJson(res, 400, { error: err.message });
       if (err?.name === 'SecretDetectedError') return sendJson(res, 422, { error: err.message });
       log(`unexpected error: ${err?.stack ?? err}`);
-      return sendJson(res, 500, { error: 'campfire hit an unexpected error. Details are in the terminal.' });
+      return sendJson(res, 500, { error: 'switchboard hit an unexpected error. Details are in the terminal.' });
     });
   });
 
@@ -571,7 +571,7 @@ export function createUiServer(initialApp, opts = {}) {
           const address = server.address();
           const actual = typeof address === 'object' && address ? address.port : port;
           allowedHosts = new Set([`127.0.0.1:${actual}`, `localhost:${actual}`]);
-          cookieName = `campfire_session_${actual}`;
+          cookieName = `switchboard_session_${actual}`;
           resolveListen(actual);
         });
       });
@@ -603,7 +603,7 @@ function openBrowser(url) {
 }
 
 /**
- * `campfire ui`: serve the dashboard until Ctrl-C.
+ * `switchboard ui`: serve the dashboard until Ctrl-C.
  * @param {App} app
  * @param {{ port?: number, open?: boolean }} [opts]
  */
@@ -620,7 +620,7 @@ export async function startServer(app, opts = {}) {
     }
   }
   const link = `http://127.0.0.1:${port}/?t=${ui.token}`;
-  process.stdout.write(`campfire dashboard: ${link}\n`);
+  process.stdout.write(`switchboard dashboard: ${link}\n`);
   process.stdout.write('Only this computer can reach it, and the link works until you stop it with Ctrl-C.\n');
   if (opts.open !== false) openBrowser(link);
   await new Promise((resolveStop) => {

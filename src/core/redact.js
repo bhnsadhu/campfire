@@ -87,7 +87,7 @@ export class SecretDetectedError extends Error {
   constructor(where, types) {
     super(
       `${where} looks like it contains a credential (${types.join(', ')}). ` +
-        'Campfire never stores credentials in shared memory. Remove it and keep secrets in your agent\'s own login or a secrets manager.',
+        'Switchboard never stores credentials in shared memory. Remove it and keep secrets in your agent\'s own login or a secrets manager.',
     );
     this.name = 'SecretDetectedError';
     this.types = types;

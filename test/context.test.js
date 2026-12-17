@@ -5,7 +5,7 @@ import { buildContextPacket, selectMemory } from '../src/core/context.js';
 import { extractHandoff, makeHandoff } from '../src/core/handoff.js';
 import { composePrompt } from '../src/core/prompt.js';
 
-test('frontmatter round-trips the subset campfire writes', () => {
+test('frontmatter round-trips the subset switchboard writes', () => {
   const text = stringifyFrontmatter({ title: 'Use: pnpm', tags: ['build', 'tooling'], agents: [], pinned: true, n: 3 }, 'Body here.');
   const { data, body } = parseFrontmatter(text);
   assert.deepEqual(data, { title: 'Use: pnpm', tags: ['build', 'tooling'], agents: [], pinned: true, n: 3 });
@@ -102,7 +102,7 @@ test('prompt starts with "# ", names the step and asks for a handoff', () => {
     contextText: '',
     crew: ['plan: Claude', 'build: Codex', 'review: auto'],
   });
-  assert.ok(prompt.startsWith('# Campfire relay: step 1 of 3 (plan)'));
+  assert.ok(prompt.startsWith('# Switchboard relay: step 1 of 3 (plan)'));
   assert.match(prompt, /read-only/);
   assert.match(prompt, /## Handoff/);
   assert.doesNotMatch(prompt, /## Shared context/);
@@ -123,7 +123,7 @@ test('an oversized handoff is trimmed to fit, not dropped', () => {
   assert.equal(packet.truncated, true);
   assert.ok(packet.chars <= 6000);
   assert.match(packet.text, /Handoff from claude-pro/);
-  assert.match(packet.text, /campfire trimmed \d+ characters of this handoff/);
+  assert.match(packet.text, /switchboard trimmed \d+ characters of this handoff/);
 });
 
 test('frontmatter reads folded and literal block descriptions', () => {

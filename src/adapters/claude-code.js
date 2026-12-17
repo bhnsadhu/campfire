@@ -25,12 +25,12 @@ import {
  *   claude -p "<prompt>" --output-format json
  * Facts (code.claude.com/docs, checked 2026-12-17):
  * - In -p mode ANTHROPIC_API_KEY is always used when present, even with a
- *   subscription login. Campfire removes it (and the other paid-route variables)
+ *   subscription login. Switchboard removes it (and the other paid-route variables)
  *   unless the connection is pay-as-you-go with paid usage allowed.
  * - total_cost_usd is a client-side estimate at list price, not a bill.
- * - `claude auth status` prints JSON with authMethod; campfire keeps only
+ * - `claude auth status` prints JSON with authMethod; switchboard keeps only
  *   loggedIn, authMethod and subscriptionType (never the email or org).
- * - Campfire never reads Claude's stored credentials; sign-in happens in Claude's own flow.
+ * - Switchboard never reads Claude's stored credentials; sign-in happens in Claude's own flow.
  */
 
 export const PAID_ENV = [
@@ -180,7 +180,7 @@ export function createClaudeCode(deps = {}) {
       const s = await run(bin.path, ['auth', 'status'], { env, timeoutMs: 15_000 });
       const auth = parseAuthStatus(s.stdout, s.code, connection.billing);
       const notes = [];
-      if (removed.length) notes.push(`campfire removes ${removed.join(', ')} from Claude's environment so it can't bill pay-as-you-go`);
+      if (removed.length) notes.push(`switchboard removes ${removed.join(', ')} from Claude's environment so it can't bill pay-as-you-go`);
       if (auth.method) notes.push(`signed in via ${auth.method}${auth.plan ? ` (${auth.plan} plan)` : ''}`);
       if (auth.signedIn === 'unknown') notes.push('`claude auth status` gave no answer this version understands');
       return availability({

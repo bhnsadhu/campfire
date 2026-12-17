@@ -23,7 +23,7 @@ import { tokensOf } from './usage.js';
  * @property {Billing} billing       what the user says this account is
  * @property {string} [plan]         free-text plan name, user-declared
  * @property {Limit[]} limits
- * @property {boolean} allowPaid     must be true before campfire runs anything that can cost money
+ * @property {boolean} allowPaid     must be true before switchboard runs anything that can cost money
  * @property {boolean} [billingConfirmed] user confirmed billing where the CLI cannot report it
  * @property {boolean} enabled
  * @property {string[]} roles        roles it may take; empty or ['*'] = any

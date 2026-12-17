@@ -61,7 +61,7 @@ export function parseOutput(stdout) {
       cachedInputTokens: fromMaybe(u.cached_input_tokens ?? u.cache_read_input_tokens ?? u.cachedInputTokens, 'reported', reason),
       costUsd: typeof data.total_cost_usd === 'number' ? fromMaybe(data.total_cost_usd, 'estimated', reason) : unknown(reason),
       durationMs: fromMaybe(data.duration_ms, 'reported', reason),
-      notes: ['Grok Build (Cursor) JSON fields are undocumented; campfire shows only what it finds'],
+      notes: ['Grok Build (Cursor) JSON fields are undocumented; switchboard shows only what it finds'],
     },
     reason,
   );
@@ -93,9 +93,9 @@ export function createCursor(deps = {}) {
         `using \`${bin.name}\`${bin.name === 'cursor-agent' ? ' (legacy Cursor CLI; flags not re-verified)' : ''}`,
         'no documented sign-in status command, so billing is whatever you confirm',
         'adapter is built from the docs and not yet tested against a real install',
-        'a config api_key in ~/.grok/config.toml would bill the API and campfire cannot see it',
+        'a config api_key in ~/.grok/config.toml would bill the API and switchboard cannot see it',
       ];
-      if (removed.length) notes.push(`campfire removes ${removed.join(', ')} from its environment`);
+      if (removed.length) notes.push(`switchboard removes ${removed.join(', ')} from its environment`);
       return availability({ installed: true, version: firstVersion(v.stdout), signedIn: 'unknown', detectedBilling: 'unknown', notes });
     },
 

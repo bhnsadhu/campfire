@@ -28,13 +28,13 @@ function cli(args, o) {
 }
 
 async function sandbox() {
-  const dir = await mkdtemp(join(tmpdir(), 'campfire-cli-'));
+  const dir = await mkdtemp(join(tmpdir(), 'switchboard-cli-'));
   const project = join(dir, 'project');
   await mkdir(project, { recursive: true });
   const env = {
     PATH: `${BIN}${delimiter}${process.env.PATH}`,
     HOME: dir,
-    CAMPFIRE_HOME: join(dir, 'home'),
+    SWITCHBOARD_HOME: join(dir, 'home'),
     FAKE_LOG: join(dir, 'calls.jsonl'),
     NO_COLOR: '1',
   };
@@ -47,8 +47,8 @@ test('help, version and unknown commands', async () => {
   try {
     const help = await s.run(['help']);
     assert.equal(help.code, 0);
-    assert.match(help.stdout, /campfire demo/);
-    assert.match((await s.run(['--version'])).stdout, /^campfire \d+\.\d+\.\d+/);
+    assert.match(help.stdout, /switchboard demo/);
+    assert.match((await s.run(['--version'])).stdout, /^switchboard \d+\.\d+\.\d+/);
     const bad = await s.run(['frobnicate']);
     assert.equal(bad.code, 2);
     assert.match(bad.stderr, /Unknown command/);
@@ -66,8 +66,8 @@ test('demo runs end to end with mock agents and leaves nothing behind', async ()
     assert.equal(r.code, 0, r.stderr);
     const run = JSON.parse(r.stdout);
     assert.equal(run.status, 'completed');
-    assert.deepEqual(run.steps.map((x) => x.connectionId), ['ember', 'flint', 'kindling']);
-    assert.equal(existsSync(join(s.dir, 'home')), false, 'demo must not touch your real campfire home');
+    assert.deepEqual(run.steps.map((x) => x.connectionId), ['alpha', 'bravo', 'charlie']);
+    assert.equal(existsSync(join(s.dir, 'home')), false, 'demo must not touch your real switchboard home');
   } finally {
     await s.cleanup();
   }
@@ -77,25 +77,25 @@ test('init → connect → memory → skills → run → report → usage', asyn
   const s = await sandbox();
   try {
     const home0 = await s.run([]);
-    assert.match(home0.stdout, /no campfire in this folder yet/);
+    assert.match(home0.stdout, /no switchboard in this folder yet/);
 
     const init = await s.run(['init']);
     assert.equal(init.code, 0, init.stderr);
-    assert.match(init.stdout, /Lit a campfire/);
-    assert.match(init.stdout, /campfire connect claude/, 'detects the claude CLI on PATH');
-    assert.ok(existsSync(join(s.project, '.campfire', 'pipelines', 'relay.json')));
-    assert.match(await readFile(join(s.project, '.campfire', '.gitignore'), 'utf8'), /runs\//);
+    assert.match(init.stdout, /Set up switchboard/);
+    assert.match(init.stdout, /switchboard connect claude/, 'detects the claude CLI on PATH');
+    assert.ok(existsSync(join(s.project, '.switchboard', 'pipelines', 'relay.json')));
+    assert.match(await readFile(join(s.project, '.switchboard', '.gitignore'), 'utf8'), /runs\//);
 
     const conn = await s.run(['connect', 'claude', '--roles', 'plan,review', '--limit', 'runs:10/24h']);
     assert.equal(conn.code, 0, conn.stderr);
-    assert.match(conn.stdout, /joined the campfire as claude/);
+    assert.match(conn.stdout, /joined the switchboard as claude/);
     assert.match(conn.stdout, /subscription \(reported by the CLI\)/);
-    const saved = JSON.parse(await readFile(join(s.env.CAMPFIRE_HOME, 'connections.json'), 'utf8'));
+    const saved = JSON.parse(await readFile(join(s.env.SWITCHBOARD_HOME, 'connections.json'), 'utf8'));
     assert.equal(saved.connections[0].billing, 'subscription');
     assert.doesNotMatch(JSON.stringify(saved), /person@example\.com/, 'no email stored');
 
     const codex = await s.run(['connect', 'codex', '--billing', 'free', '--roles', 'build']);
-    assert.match(codex.stdout, /joined the campfire as codex/);
+    assert.match(codex.stdout, /joined the switchboard as codex/);
 
     const mem = await s.run(['memory', 'add', 'Stack', 'Node 24 and no dependencies', '--tags', 'build']);
     assert.equal(mem.code, 0, mem.stderr);
@@ -128,7 +128,7 @@ test('init → connect → memory → skills → run → report → usage', asyn
 
     const rep = await s.run(['report', '--handoffs']);
     assert.equal(rep.code, 0);
-    assert.match(rep.stdout, /campfire run .* completed/);
+    assert.match(rep.stdout, /switchboard run .* completed/);
     assert.match(rep.stdout, /context sent: .*memory:stack/);
     assert.match(rep.stdout, /── 1-plan · claude → handoff/);
 
@@ -184,11 +184,11 @@ test('sync writes a managed block and keeps the rest of the file', async () => {
     await s.run(['sync', '--write']);
     const agents = await readFile(join(s.project, 'AGENTS.md'), 'utf8');
     assert.match(agents, /^# My rules\n\nBe nice\.\n/);
-    assert.match(agents, /campfire:begin[\s\S]*### Stack\n\nNode 24[\s\S]*campfire:end/);
+    assert.match(agents, /switchboard:begin[\s\S]*### Stack\n\nNode 24[\s\S]*switchboard:end/);
     await s.run(['memory', 'add', 'Tests', 'Run npm test']);
     await s.run(['sync', '--write']);
     const again = await readFile(join(s.project, 'AGENTS.md'), 'utf8');
-    assert.equal(again.match(/campfire:begin/g)?.length, 1);
+    assert.equal(again.match(/switchboard:begin/g)?.length, 1);
     assert.match(again, /### Tests/);
     assert.match((await s.run(['sync'])).stdout, /up to date/);
     await s.run(['skills', 'add', 'test-first', '--description', 'Write the failing test first', '--body', '1. Reproduce.']);
@@ -214,8 +214,8 @@ test('suggest, doctor, agents and disconnect', async () => {
     const ag = await s.run(['agents']);
     assert.match(ag.stdout, /● tester/);
     const dis = await s.run(['disconnect', 'tester']);
-    assert.match(dis.stdout, /left the campfire/);
-    assert.match((await s.run(['agents'])).stdout, /Nobody around the fire/);
+    assert.match(dis.stdout, /left the switchboard/);
+    assert.match((await s.run(['agents'])).stdout, /No agents on the board/);
   } finally {
     await s.cleanup();
   }
@@ -226,24 +226,24 @@ test('doctor flags paid-route variables without printing their values', async ()
   try {
     const value = 'sk-ant-' + 'k'.repeat(40);
     const r = await cli(['doctor'], { cwd: s.project, env: { ...s.env, ANTHROPIC_API_KEY: value } });
-    assert.match(r.stdout, /ANTHROPIC_API_KEY set: campfire removes them/);
+    assert.match(r.stdout, /ANTHROPIC_API_KEY set: switchboard removes them/);
     assert.doesNotMatch(r.stdout, /kkkk/);
   } finally {
     await s.cleanup();
   }
 });
 
-test('your home folder is not a project just because campfire keeps settings there', async () => {
+test('your home folder is not a project just because switchboard keeps settings there', async () => {
   const s = await sandbox();
   try {
-    // Settings live in <home>/.campfire, like a real install.
-    const env = { ...s.env, CAMPFIRE_HOME: join(s.dir, '.campfire') };
+    // Settings live in <home>/.switchboard, like a real install.
+    const env = { ...s.env, SWITCHBOARD_HOME: join(s.dir, '.switchboard') };
     const inHome = (args) => cli(args, { cwd: s.project, env });
     const connect = await inHome(['connect', 'claude']);
     assert.equal(connect.code, 0, connect.stderr);
     const run = await inHome(['run', 'Fix the tests', '--yes']);
     assert.equal(run.code, 2);
-    assert.match(run.stderr, /campfire init/);
+    assert.match(run.stderr, /switchboard init/);
     const initHome = await cli(['init'], { cwd: s.dir, env });
     assert.equal(initHome.code, 2);
     assert.match(initHome.stderr, /can't be a project too/);
@@ -299,7 +299,7 @@ test('a dry run says it was not saved instead of pointing at an older run', asyn
     const r = await s.run(['run', 'Plan it', '--dry-run']);
     assert.equal(r.code, 0, r.stderr);
     assert.match(r.stdout, /Dry runs are not saved/);
-    assert.doesNotMatch(r.stdout, /Details: campfire report/);
+    assert.doesNotMatch(r.stdout, /Details: switchboard report/);
   } finally {
     await s.cleanup();
   }

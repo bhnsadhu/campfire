@@ -7,7 +7,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const ORIGIN = 'https://campfire.bhanusadhu.com';
+const ORIGIN = 'https://switchboard.bhanusadhu.com';
 
 /** @param {string} dir @returns {Promise<string[]>} */
 async function walk(dir) {

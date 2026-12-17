@@ -26,7 +26,7 @@ import {
   stepsEdit,
 } from './app.js';
 import { openProject } from './store.js';
-import { syncContextFiles } from './sync.js';
+import { syncContextFiles, syncSkillFolders } from './sync.js';
 import { usageSummary } from '../core/report.js';
 import { suggest } from '../core/catalog.js';
 import { DEFAULT_RELAY } from '../core/relay.js';
@@ -415,7 +415,8 @@ export function createUiServer(initialApp, opts = {}) {
       const targets = optStrings(method === 'POST' ? body.targets : url.searchParams.get('targets') ?? undefined, 'targets') ?? ['agents', 'claude'];
       const [memory, skills] = await Promise.all([project.loadMemory(), project.loadSkills()]);
       const write = method === 'POST' && body.write === true;
-      return sendJson(res, 200, await syncContextFiles({ root, memory, skills, targets, write }));
+      const files = await syncContextFiles({ root, memory, skills, targets, write });
+      return sendJson(res, 200, { files, skills: await syncSkillFolders({ root, skills, targets, write }) });
     }
 
     if (resource === 'suggest' && method === 'GET') return sendJson(res, 200, suggest(await app.home.loadConnections()));

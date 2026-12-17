@@ -1,8 +1,9 @@
 // @ts-check
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir, rm, rmdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { redact } from '../core/redact.js';
+import { stringifyFrontmatter } from '../core/frontmatter.js';
 import { writeAtomic } from './store.js';
 
 /** @typedef {import('../core/context.js').MemoryEntry} MemoryEntry */
@@ -21,12 +22,21 @@ import { writeAtomic } from './store.js';
 export const BEGIN = '<!-- campfire:begin (managed by campfire sync; edit .campfire/memory instead) -->';
 export const END = '<!-- campfire:end -->';
 
-/** @type {Record<string, { file: string, providers: string[] }>} */
+/**
+ * skills: the folder that agent reads Agent Skills from (checked 2026-12-17):
+ * Claude Code reads .claude/skills; Codex reads .agents/skills; Gemini CLI reads
+ * .gemini/skills or its .agents/skills alias.
+ * @type {Record<string, { file: string, providers: string[], skills: string }>}
+ */
 export const TARGETS = {
-  agents: { file: 'AGENTS.md', providers: ['codex', 'cursor'] },
-  claude: { file: 'CLAUDE.md', providers: ['claude-code'] },
-  gemini: { file: 'GEMINI.md', providers: ['gemini'] },
+  agents: { file: 'AGENTS.md', providers: ['codex', 'cursor'], skills: '.agents/skills' },
+  claude: { file: 'CLAUDE.md', providers: ['claude-code'], skills: '.claude/skills' },
+  gemini: { file: 'GEMINI.md', providers: ['gemini'], skills: '.agents/skills' },
 };
+
+/** Marks a skill folder campfire wrote, so it never overwrites one you wrote. */
+export const SKILL_MARK = '<!-- campfire:managed (copied from .campfire/skills by campfire sync; edit it there) -->';
+const MAX_DESCRIPTION = 1024;
 
 /**
  * @param {MemoryEntry[]} memory
@@ -79,6 +89,80 @@ export async function syncContextFiles({ root, memory, skills, targets, write })
     const changed = before !== after;
     if (write && changed) await writeAtomic(path, after);
     results.push({ target: key, file: target.file, exists, changed, written: write && changed });
+  }
+  return results;
+}
+
+/**
+ * @param {Skill} skill
+ */
+export function renderSkill(skill) {
+  return redact(stringifyFrontmatter({ name: skill.name, description: skill.description.trim() }, `${SKILL_MARK}\n\n${skill.body.trim()}\n`)).text;
+}
+
+/**
+ * Copy shared skills into each agent's own skills folder, so agents opened
+ * directly can use them too. Only folders campfire wrote are ever changed or
+ * removed; a skill of yours with the same name is left alone and reported.
+ * @param {object} input
+ * @param {string} input.root
+ * @param {Skill[]} input.skills
+ * @param {string[]} input.targets keys of TARGETS
+ * @param {boolean} input.write
+ * @returns {Promise<{ dir: string, skill: string, action: 'create'|'update'|'remove'|'up-to-date'|'kept-yours'|'skipped', reason?: string, written: boolean }[]>}
+ */
+export async function syncSkillFolders({ root, skills, targets, write }) {
+  const dirs = [...new Set(targets.map((key) => {
+    const target = TARGETS[key];
+    if (!target) throw new Error(`Unknown sync target "${key}". Use: ${Object.keys(TARGETS).join(', ')}`);
+    return target.skills;
+  }))];
+  /** @type {Awaited<ReturnType<typeof syncSkillFolders>>} */
+  const results = [];
+  for (const dir of dirs) {
+    const base = join(root, dir);
+    const wanted = new Set();
+    for (const skill of skills) {
+      const description = skill.description.trim();
+      if (!description || description.length > MAX_DESCRIPTION) {
+        results.push({ dir, skill: skill.name, action: 'skipped', reason: description ? `description is over ${MAX_DESCRIPTION} characters` : 'needs a description', written: false });
+        continue;
+      }
+      wanted.add(skill.name);
+      const file = join(base, skill.name, 'SKILL.md');
+      const next = renderSkill(skill);
+      const current = existsSync(file) ? await readFile(file, 'utf8') : null;
+      if (current !== null && !current.includes(SKILL_MARK)) {
+        results.push({ dir, skill: skill.name, action: 'kept-yours', reason: 'a skill with this name already exists and was not written by campfire', written: false });
+        continue;
+      }
+      if (current === null && existsSync(join(base, skill.name))) {
+        results.push({ dir, skill: skill.name, action: 'kept-yours', reason: 'a folder with this name already exists', written: false });
+        continue;
+      }
+      const action = current === null ? 'create' : current === next ? 'up-to-date' : 'update';
+      if (write && action !== 'up-to-date') await writeAtomic(file, next);
+      results.push({ dir, skill: skill.name, action, written: write && action !== 'up-to-date' });
+    }
+    // Copies of skills that were removed from .campfire/skills.
+    let entries = [];
+    try {
+      entries = await readdir(base, { withFileTypes: true });
+    } catch {
+      entries = [];
+    }
+    for (const e of entries) {
+      if (!e.isDirectory() || wanted.has(e.name)) continue;
+      const file = join(base, e.name, 'SKILL.md');
+      if (skills.some((s) => s.name === e.name)) continue;
+      const current = existsSync(file) ? await readFile(file, 'utf8') : '';
+      if (!current.includes(SKILL_MARK)) continue;
+      if (write) {
+        await rm(file);
+        await rmdir(join(base, e.name)).catch(() => {});
+      }
+      results.push({ dir, skill: e.name, action: 'remove', written: write });
+    }
   }
   return results;
 }

@@ -73,6 +73,18 @@ Sources: [overview](https://docs.grok.com/build/overview), [headless scripting](
 
 **Not yet verified:** JSON output fields, a read-only mode, and the legacy `cursor-agent` flags.
 
+## Where each agent reads skills
+
+`campfire sync --write` copies shared skills (`.campfire/skills/<name>/SKILL.md`) into the folders agents read on their own, so a skill works even when you open the agent directly. Each copy carries a `campfire:managed` comment; campfire never overwrites or deletes a skill folder without it.
+
+| Agent | Project folder | Source |
+| --- | --- | --- |
+| Claude Code | `.claude/skills/<name>/SKILL.md` (also read from parent folders up to the repository root) | [skills](https://code.claude.com/docs/en/skills) |
+| Codex | `.agents/skills/<name>/SKILL.md`, from the working folder up to the repository root | [build skills](https://learn.chatgpt.com/docs/build-skills) |
+| Gemini CLI | `.gemini/skills/` or the `.agents/skills/` alias (the alias wins) | [skills](https://geminicli.com/docs/cli/skills) |
+
+Names follow the [Agent Skills spec](https://agentskills.io/specification): lowercase letters, numbers and single hyphens, up to 64 characters, matching the folder name. Descriptions are 1 to 1024 characters; skills without one are skipped.
+
 ## Planned
 
 - **Antigravity CLI** (Google): named by Gemini CLI's docs as the replacement for its unpaid tier. Not investigated yet.

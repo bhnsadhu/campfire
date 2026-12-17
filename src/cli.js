@@ -7,7 +7,7 @@ import { join, resolve, basename } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { openApp, requireProject, checkAll, chooseSteps, startRun, UserError, agentRows, detectInstalled, statusSnapshot, connectAgent, disconnectAgent, listRuns, stepsEdit } from './node/app.js';
 import { openProject, openHome, campfireHome } from './node/store.js';
-import { syncContextFiles, TARGETS } from './node/sync.js';
+import { syncContextFiles, syncSkillFolders, TARGETS } from './node/sync.js';
 import { palette, supportsColor, FLAME, pad, truncate, indent } from './node/term.js';
 import { PAID_ENV as CLAUDE_PAID } from './adapters/claude-code.js';
 import { PAID_ENV as CODEX_PAID } from './adapters/codex.js';
@@ -81,7 +81,7 @@ const HELP = () => `${FLAME} ${c.bold('campfire')}  your AI coding agents, aroun
   ${c.bold('campfire usage')}                usage and limits per agent
   ${c.bold('campfire memory add')} <title>   share a note with every agent
   ${c.bold('campfire skills add')} <name>    share a skill with every agent
-  ${c.bold('campfire sync')}                 put shared memory in AGENTS.md / CLAUDE.md / GEMINI.md
+  ${c.bold('campfire sync')}                 give agents opened directly the shared memory and skills
   ${c.bold('campfire suggest')}              more agents you could connect, free tiers first
   ${c.bold('campfire doctor')}               check your setup
   ${c.bold('campfire ui')}                   open the local dashboard
@@ -144,8 +144,11 @@ agent for a read-only second opinion.
 Asking never runs inside an agent campfire started, so agents can't loop.`,
   sync: `campfire sync [--targets agents,claude,gemini] [--write]
 
-Shows what would change in AGENTS.md, CLAUDE.md and GEMINI.md; --write applies it.
-Only the block between campfire's markers is ever touched.`,
+Shows what would change, then --write applies it:
+  AGENTS.md, CLAUDE.md, GEMINI.md   shared memory, inside campfire's marked block only
+  .agents/skills, .claude/skills    shared skills, as each agent's own skills
+                                    (Codex and Gemini read .agents/skills, Claude Code .claude/skills)
+A skill folder you wrote yourself is never overwritten.`,
 };
 
 async function main() {
@@ -731,14 +734,26 @@ async function sync(app, flags) {
   const { project, root } = requireProject(app);
   const targets = flags.targets ? list(flags.targets) : ['agents', 'claude'];
   const [mem, sk] = await Promise.all([project.loadMemory(), project.loadSkills()]);
-  const results = await syncContextFiles({ root, memory: mem, skills: sk, targets, write: Boolean(flags.write) });
-  if (flags.json) return json(results);
+  const write = Boolean(flags.write);
+  const results = await syncContextFiles({ root, memory: mem, skills: sk, targets, write });
+  const skillResults = await syncSkillFolders({ root, skills: sk, targets, write });
+  if (flags.json) return json({ files: results, skills: skillResults });
   for (const r of results) {
     const state = !r.changed ? c.dim('up to date') : r.written ? c.green(r.exists ? 'updated' : 'created') : c.yellow(r.exists ? 'would update' : 'would create');
-    out(`  ${pad(r.file, 12)} ${state}`);
+    out(`  ${pad(r.file, 16)} ${state}`);
   }
-  if (!flags.write && results.some((r) => r.changed)) out(c.dim(`\n  Nothing written. Run ${c.bold('campfire sync --write')} to apply (only campfire's marked block changes).`));
-  out(c.dim(`  Targets: ${Object.entries(TARGETS).map(([k, v]) => `${k}=${v.file}`).join(', ')}`));
+  for (const r of skillResults) {
+    const label = `${r.dir}/${r.skill}`;
+    const done = { create: 'created', update: 'updated', remove: 'removed' };
+    const state =
+      r.action === 'up-to-date' ? c.dim('up to date')
+      : r.action === 'kept-yours' || r.action === 'skipped' ? c.yellow(`left alone: ${r.reason}`)
+      : r.written ? c.green(done[r.action]) : c.yellow(`would ${r.action}`);
+    out(`  ${pad(label, 16)} ${state}`);
+  }
+  const pending = results.some((r) => r.changed) || skillResults.some((r) => ['create', 'update', 'remove'].includes(r.action));
+  if (!write && pending) out(c.dim(`\n  Nothing written. Run ${c.bold('campfire sync --write')} to apply. Only campfire's marked block and skill folders campfire wrote change.`));
+  out(c.dim(`  Targets: ${Object.entries(TARGETS).map(([k, v]) => `${k}=${v.file} + ${v.skills}`).join(', ')}`));
 }
 
 /** @param {App} app @param {Flags} flags */

@@ -191,6 +191,11 @@ test('sync writes a managed block and keeps the rest of the file', async () => {
     assert.equal(again.match(/campfire:begin/g)?.length, 1);
     assert.match(again, /### Tests/);
     assert.match((await s.run(['sync'])).stdout, /up to date/);
+    await s.run(['skills', 'add', 'test-first', '--description', 'Write the failing test first', '--body', '1. Reproduce.']);
+    assert.match((await s.run(['sync'])).stdout, /\.claude\/skills\/test-first\s+would create/);
+    await s.run(['sync', '--write']);
+    assert.match(await readFile(join(s.project, '.claude/skills/test-first/SKILL.md'), 'utf8'), /name: test-first/);
+    assert.ok(existsSync(join(s.project, '.agents/skills/test-first/SKILL.md')));
   } finally {
     await s.cleanup();
   }

@@ -1,0 +1,31 @@
+name: Something's broken
+description: Campfire did something wrong or confusing
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Paste the output. Campfire never prints credentials, but check before you paste anyway.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Output of `campfire --version`, `node --version`, and the agent CLI's version if one is involved.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [macOS, Linux, Windows, Other]
+    validations:
+      required: true

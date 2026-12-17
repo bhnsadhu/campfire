@@ -1,0 +1,21 @@
+name: Support another agent
+description: Ask for (or help build) an adapter for another coding agent CLI
+labels: [adapter]
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+      description: Name and link, e.g. "Antigravity CLI, https://…"
+    validations:
+      required: true
+  - type: textarea
+    id: docs
+    attributes:
+      label: How it runs from a script
+      description: Links to the official docs for non-interactive use, machine-readable output, sign-in status and usage reporting, if you know them.
+  - type: dropdown
+    id: free
+    attributes:
+      label: Does it have a free tier?
+      options: ["Yes", "Limited", "No", "Not sure"]

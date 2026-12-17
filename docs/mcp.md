@@ -13,6 +13,33 @@
 
 ## Set up
 
+### As a plugin (easiest)
+
+The repo is a plugin for both agents. It brings the MCP server and two skills: `campfire`, which teaches the agent the tools and the rules above, and `second-opinion`, which asks the other agent to review your plan or diff.
+
+**Claude Code**
+
+```sh
+claude plugin marketplace add bhnsadhu/campfire
+claude plugin install campfire@campfire
+```
+
+Or inside a session: `/plugin marketplace add bhnsadhu/campfire`, then `/plugin install campfire@campfire`. The plugin runs its own copy of campfire, so Node 22 or later is all it needs. Use the skill as `/campfire:second-opinion`.
+
+**Codex**
+
+```sh
+npm install -g github:bhnsadhu/campfire
+codex plugin marketplace add bhnsadhu/campfire
+codex plugin add campfire@campfire
+```
+
+Codex starts plugin servers in your session's folder but can't point them at the plugin's own files, so its plugin runs the `campfire` you installed. The plugin already raises Codex's 60-second tool limit to 15 minutes for `campfire_ask`. Use the skill as `$second-opinion`.
+
+Start a new session after installing, so the agent loads the skills.
+
+### By hand
+
 Install campfire once, so the MCP server starts quickly:
 
 ```sh

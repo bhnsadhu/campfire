@@ -1,0 +1,27 @@
+{
+  "name": "campfire",
+  "version": "0.1.0",
+  "description": "Your coding agents share project memory and skills, ask each other for reviews, and stay inside the plans you already pay for.",
+  "author": {
+    "name": "campfire contributors"
+  },
+  "homepage": "https://github.com/bhnsadhu/campfire",
+  "repository": "https://github.com/bhnsadhu/campfire",
+  "keywords": [
+    "multi-agent",
+    "codex",
+    "memory",
+    "skills",
+    "review",
+    "usage"
+  ],
+  "mcpServers": {
+    "campfire": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/src/cli.js",
+        "mcp"
+      ]
+    }
+  }
+}

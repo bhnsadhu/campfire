@@ -135,6 +135,14 @@ Serves campfire's tools over MCP (stdio) so your agents can use them mid-session
 read and add shared memory, read skills, check usage, and ask another connected
 agent for a read-only second opinion.
 
+Easiest, as a plugin (adds the tools and a second-opinion skill):
+  Claude Code:   claude plugin marketplace add bhnsadhu/campfire
+                 claude plugin install campfire@campfire
+  Codex:         npm install -g github:bhnsadhu/campfire   (Codex runs this copy)
+                 codex plugin marketplace add bhnsadhu/campfire
+                 codex plugin add campfire@campfire
+
+By hand:
   Install once:  npm install -g github:bhnsadhu/campfire
   Claude Code:   claude mcp add --scope user campfire -- campfire mcp
   Codex:         codex mcp add campfire -- campfire mcp

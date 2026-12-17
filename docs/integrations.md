@@ -74,6 +74,13 @@ Sources: [overview](https://docs.grok.com/build/overview), [headless scripting](
 
 **Not yet verified:** JSON output fields, a read-only mode, and the legacy `cursor-agent` flags.
 
+## Plugins
+
+The repo root is a plugin for both agents: `.claude-plugin/plugin.json` for Claude Code, `.codex-plugin/plugin.json` for Codex, and one `.claude-plugin/marketplace.json` that both read (Codex looks there after `.agents/plugins/marketplace.json`, per its source). Each plugin bundles `skills/` and the MCP server.
+
+- **Claude Code:** checked with `claude plugin validate .`, then installed into a throwaway config folder. Both skills loaded, and `claude mcp list` showed the server as connected. No model call.
+- **Codex:** manifest fields, marketplace lookup and `codex plugin marketplace add` / `codex plugin add` come from the openai/codex source (2026-12-17). Not installed live, because Codex isn't installed on the test machine. Codex doesn't expand a plugin-root variable in MCP commands, so its plugin runs the globally installed `campfire mcp`.
+
 ## Where each agent reads skills
 
 `campfire sync --write` copies shared skills (`.campfire/skills/<name>/SKILL.md`) into the folders agents read on their own, so a skill works even when you open the agent directly. Each copy carries a `campfire:managed` comment; campfire never overwrites or deletes a skill folder without it.

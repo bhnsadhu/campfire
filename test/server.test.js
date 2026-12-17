@@ -120,6 +120,7 @@ test('the terminal link trades the token for a strict, http-only cookie', async 
   const r = await call('GET', `/?t=${TOKEN}`, { auth: false });
   assert.equal(r.status, 303);
   const cookie = String(r.headers['set-cookie']);
+  assert.match(cookie, new RegExp(`^campfire_session_${port}=`), 'one cookie per dashboard port');
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=Strict/);
   const viaCookie = await call('GET', '/api/status', { auth: false, headers: { cookie: cookie.split(';')[0] } });
@@ -210,6 +211,24 @@ test('static files stay inside their folders', async () => {
   assert.equal(core.status, 200);
   assert.match(String(core.headers['content-type']), /javascript/);
   assert.equal((await call('GET', '/core/../node/store.js')).status, 404);
+});
+
+test('two quick run requests start exactly one relay', async () => {
+  const [a, b] = await Promise.all([
+    call('POST', '/api/runs', { body: { task: 'One', confirmEdits: true } }),
+    call('POST', '/api/runs', { body: { task: 'Two', confirmEdits: true } }),
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), [202, 409]);
+  const id = (a.status === 202 ? a : b).json.id;
+  const done = listen((event, data) => event === 'run:end' && data.runId === id);
+  await call('POST', `/api/runs/${id}/cancel`);
+  await done;
+});
+
+test('bad names and targets are 400s, not crashes', async () => {
+  assert.equal((await call('GET', '/api/runs/a%20b')).status, 400);
+  assert.equal((await call('DELETE', '/api/memory/%E0')).status, 400);
+  assert.equal((await call('GET', '/api/sync?targets=nope')).status, 400);
 });
 
 test('usage and suggestions are available to the dashboard', async () => {

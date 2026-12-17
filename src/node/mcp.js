@@ -245,63 +245,74 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
     },
 
     async campfire_ask(args, ctx) {
-      if (env.CAMPFIRE_AGENT === '1') {
-        throw new ToolError('campfire started this agent, so it cannot start another one from here. That keeps agents from calling each other in a loop.');
-      }
-      const active = await app.home.listActive();
-      if (active.length) {
-        throw new ToolError(`campfire is already running a relay ("${active[0].task}"), so asks are paused until it finishes. That keeps agents from calling each other in a loop.`);
-      }
-      const scoped = projectFor(args);
-      const question = /** @type {string} */ (str(args, 'question', { required: true, max: 20_000 }));
-      const extra = str(args, 'context', { max: 60_000 });
-      const role = str(args, 'role', { max: 20 }) ?? 'ask';
-      if (!ASK_ROLES.includes(role)) throw new ToolError(`"role" must be one of ${ASK_ROLES.join(', ')}.`);
-      const connections = await app.home.loadConnections();
-      const me = callerProvider(client.name);
-      let agent = 'auto';
-      try {
-        agent = resolveAgent(str(args, 'agent', { max: 60 }) ?? 'auto', connections);
-      } catch (err) {
-        throw new ToolError(/** @type {Error} */ (err).message);
-      }
+      // Registered first, so a cancel that arrives early still stops it.
       const controller = new AbortController();
       running.set(ctx.id, controller);
-      let progress = 0;
       try {
-        const run = await startRun(scoped.app, {
-          kind: 'ask',
-          task: extra ? `${question}\n\n## Context from ${client.name ?? 'the asking agent'}\n\n${extra}` : question,
-          steps: [{ role, agent, permissions: 'read-only', fallback: agent === 'auto' ? 'free' : 'none' }],
-          excludeProviders: agent === 'auto' && me ? [me] : [],
-          signal: controller.signal,
-          onEvent: (e) => {
-            if (ctx.progressToken === undefined || (e.type !== 'step:start' && e.type !== 'step:end' && e.type !== 'step:retry')) return;
-            progress += 1;
-            const who = e.step?.connectionId ?? 'an agent';
-            notify({
-              jsonrpc: '2.0',
-              method: 'notifications/progress',
-              params: { progressToken: ctx.progressToken, progress, message: e.type === 'step:start' ? `${who} is working` : e.type === 'step:retry' ? `${who} is out of usage, trying the next free agent` : `${who} finished` },
-            });
-          },
-        });
-        const step = run.steps[0];
-        if (!step || step.status !== 'ok') {
-          const why = step?.error?.message ?? step?.routing ?? 'no agent could take it';
-          throw new ToolError(`No answer (${run.status}): ${why}`);
-        }
-        const u = step.usage;
-        const usage = u
-          ? `${formatMeasured(u.inputTokens, 'tokens')} in, ${formatMeasured(u.outputTokens, 'tokens')} out, billed ${u.billedUsd.known ? formatMeasured(u.billedUsd, 'usd') : 'to their plan'}`
-          : 'usage unknown';
-        const totals = run.totals ? ` Total so far ${formatTotal(run.totals.costUsd, 'usd')} at list price.` : '';
-        return clip(`${step.connectionId} answered (${step.routing}):\n\n${step.output.trim()}\n\n---\ncampfire: ${usage}.${totals} Saved as run ${run.id}.`);
+        return await ask(args, ctx, controller.signal);
       } finally {
         running.delete(ctx.id);
       }
     },
   };
+
+  /**
+   * @param {Record<string, unknown>} args
+   * @param {{ id: string | number, progressToken?: string | number }} ctx
+   * @param {AbortSignal} signal
+   */
+  async function ask(args, ctx, signal) {
+    if (env.CAMPFIRE_AGENT === '1') {
+      throw new ToolError('campfire started this agent, so it cannot start another one from here. That keeps agents from calling each other in a loop.');
+    }
+    const active = await app.home.listActive();
+    if (active.length) {
+      throw new ToolError(`campfire is already running a relay ("${active[0].task}"), so asks are paused until it finishes. That keeps agents from calling each other in a loop.`);
+    }
+    const scoped = projectFor(args);
+    const question = /** @type {string} */ (str(args, 'question', { required: true, max: 20_000 }));
+    const extra = str(args, 'context', { max: 60_000 });
+    const role = str(args, 'role', { max: 20 }) ?? 'ask';
+    if (!ASK_ROLES.includes(role)) throw new ToolError(`"role" must be one of ${ASK_ROLES.join(', ')}.`);
+    const connections = await app.home.loadConnections();
+    const me = callerProvider(client.name);
+    let agent = 'auto';
+    try {
+      agent = resolveAgent(str(args, 'agent', { max: 60 }) ?? 'auto', connections);
+    } catch (err) {
+      throw new ToolError(/** @type {Error} */ (err).message);
+    }
+    if (signal.aborted) throw new ToolError('Cancelled before any agent started.');
+    let progress = 0;
+    const run = await startRun(scoped.app, {
+      kind: 'ask',
+      task: extra ? `${question}\n\n## Context from ${client.name ?? 'the asking agent'}\n\n${extra}` : question,
+      steps: [{ role, agent, permissions: 'read-only', fallback: agent === 'auto' ? 'free' : 'none' }],
+      excludeProviders: agent === 'auto' && me ? [me] : [],
+      signal,
+      onEvent: (e) => {
+        if (ctx.progressToken === undefined || (e.type !== 'step:start' && e.type !== 'step:end' && e.type !== 'step:retry')) return;
+        progress += 1;
+        const who = e.step?.connectionId ?? 'an agent';
+        notify({
+          jsonrpc: '2.0',
+          method: 'notifications/progress',
+          params: { progressToken: ctx.progressToken, progress, message: e.type === 'step:start' ? `${who} is working` : e.type === 'step:retry' ? `${who} is out of usage, trying the next free agent` : `${who} finished` },
+        });
+      },
+    });
+    const step = run.steps[0];
+    if (!step || step.status !== 'ok') {
+      const why = step?.error?.message ?? step?.routing ?? 'no agent could take it';
+      throw new ToolError(`No answer (${run.status}): ${why}`);
+    }
+    const u = step.usage;
+    const usage = u
+      ? `${formatMeasured(u.inputTokens, 'tokens')} in, ${formatMeasured(u.outputTokens, 'tokens')} out, billed ${u.billedUsd.known ? formatMeasured(u.billedUsd, 'usd') : 'to their plan'}`
+      : 'usage unknown';
+    const totals = run.totals ? ` Total so far ${formatTotal(run.totals.costUsd, 'usd')} at list price.` : '';
+    return clip(`${step.connectionId} answered (${step.routing}):\n\n${step.output.trim()}\n\n---\ncampfire: ${usage}.${totals} Saved as run ${run.id}.`);
+  }
 
   /**
    * Handle one JSON-RPC message. Returns the response, or null for notifications.

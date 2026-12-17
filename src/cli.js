@@ -735,7 +735,7 @@ async function sync(app, flags) {
   const targets = flags.targets ? list(flags.targets) : ['agents', 'claude'];
   const [mem, sk] = await Promise.all([project.loadMemory(), project.loadSkills()]);
   const write = Boolean(flags.write);
-  const results = await syncContextFiles({ root, memory: mem, skills: sk, targets, write });
+  const results = await syncContextFiles({ root, memory: mem, skills: sk, targets, write, connections: await app.home.loadConnections() });
   const skillResults = await syncSkillFolders({ root, skills: sk, targets, write });
   if (flags.json) return json({ files: results, skills: skillResults });
   for (const r of results) {

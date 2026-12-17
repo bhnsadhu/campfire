@@ -147,6 +147,17 @@ test('ask names the agent it wants and reports when nobody can answer', async ()
   assert.match(nobody.text, /No connected agent called/);
 });
 
+test('a cancel that arrives right away stops the ask before any agent starts', async () => {
+  const app = openApp({ cwd: projectDir, env: { ...process.env, CAMPFIRE_HOME: home } });
+  const mcp = createMcpHandler({ app, env: { CAMPFIRE_HOME: home } });
+  await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-code' } } });
+  const pending = mcp.handle({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'campfire_ask', arguments: { question: 'Review?', role: 'review' } } });
+  await mcp.handle({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 7 } });
+  const r = /** @type {any} */ (await pending);
+  assert.equal(r.result.isError, true);
+  assert.match(r.result.content[0].text, /Cancel/i);
+});
+
 test('ask refuses to start agents from inside a campfire-started agent', async () => {
   const { tool } = await session({ env: { CAMPFIRE_AGENT: '1' } });
   const r = await tool('campfire_ask', { question: 'loop?' });

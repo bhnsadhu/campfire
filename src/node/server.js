@@ -41,7 +41,6 @@ export const DEFAULT_PORT = 4949;
 const MAX_BODY = 1_000_000;
 const MAX_TASK = 20_000;
 const CHECK_TTL_MS = 15_000;
-const COOKIE = 'campfire_session';
 
 const MIME = /** @type {Record<string, string>} */ ({
   '.html': 'text/html; charset=utf-8',
@@ -204,6 +203,8 @@ export function createUiServer(initialApp, opts = {}) {
   let active = null;
   /** @type {Set<string>} */
   let allowedHosts = new Set();
+  // Cookies are shared across ports on one host, so each dashboard gets its own name.
+  let cookieName = 'campfire_session';
 
   /**
    * @param {string} event
@@ -253,7 +254,7 @@ export function createUiServer(initialApp, opts = {}) {
   /** @param {Req} req */
   const authed = (req) => {
     const bearer = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''))?.[1];
-    const cookie = cookies(req.headers.cookie)[COOKIE];
+    const cookie = cookies(req.headers.cookie)[cookieName];
     return [bearer, cookie].some((t) => typeof t === 'string' && sameSecret(t, token));
   };
 
@@ -292,7 +293,12 @@ export function createUiServer(initialApp, opts = {}) {
   /** @param {Req} req @param {Res} res @param {URL} url */
   const api = async (req, res, url) => {
     const method = req.method ?? 'GET';
-    const parts = url.pathname.split('/').filter(Boolean).slice(1).map((p) => decodeURIComponent(p));
+    let parts;
+    try {
+      parts = url.pathname.split('/').filter(Boolean).slice(1).map((p) => decodeURIComponent(p));
+    } catch {
+      throw new HttpError(400, 'Bad path.');
+    }
     const [resource, id, action] = parts;
     if (method !== 'GET' && method !== 'HEAD' && !sameOrigin(req)) throw new HttpError(403, 'Cross-site request refused.');
 
@@ -330,6 +336,7 @@ export function createUiServer(initialApp, opts = {}) {
         const name = optString(body.name, 'name', 60);
         if (!name) throw new HttpError(400, 'Say which agent: name is claude, codex, gemini, cursor or an existing id.');
         if ('command' in body) throw new HttpError(400, 'Custom binaries can only be set from the terminal: campfire connect --command.');
+        checks.clear();
         const result = await connectAgent(app, name, {
           id: optString(body.id, 'id', 40),
           label: optString(body.label, 'label', 80),
@@ -415,7 +422,7 @@ export function createUiServer(initialApp, opts = {}) {
       const targets = optStrings(method === 'POST' ? body.targets : url.searchParams.get('targets') ?? undefined, 'targets') ?? ['agents', 'claude'];
       const [memory, skills] = await Promise.all([project.loadMemory(), project.loadSkills()]);
       const write = method === 'POST' && body.write === true;
-      const files = await syncContextFiles({ root, memory, skills, targets, write });
+      const files = await syncContextFiles({ root, memory, skills, targets, write, connections: await app.home.loadConnections() });
       return sendJson(res, 200, { files, skills: await syncSkillFolders({ root, skills, targets, write }) });
     }
 
@@ -430,32 +437,40 @@ export function createUiServer(initialApp, opts = {}) {
     const task = optString(body.task, 'task', MAX_TASK)?.trim();
     if (!task) throw new HttpError(400, 'Describe the task for your agents.');
     if (active) throw new HttpError(409, 'A relay is already running. Wait for it or cancel it first.', { activeRun: active.id });
-    const connections = await app.home.loadConnections();
-    const steps = await chooseSteps(app, { pipeline: optString(body.pipeline, 'pipeline', 80), steps: optString(body.steps, 'steps', 500) }, connections);
     const dryRun = optBool(body.dryRun, 'dryRun') ?? false;
-    if (!dryRun && stepsEdit(steps) && body.confirmEdits !== true) {
-      throw new HttpError(409, `Agents will edit files in ${app.root}. Confirm to start.`, { code: 'confirm-edits', root: app.root });
-    }
-    const options = {
-      task,
-      steps,
-      dryRun,
-      maxBudgetUsd: optNumber(body.maxBudgetUsd, 'maxBudgetUsd', 0.01, 1000),
-      timeoutMs: optNumber(body.timeoutMs, 'timeoutMs', 1000, 6 * 3_600_000),
-    };
-    if (dryRun) return sendJson(res, 200, await startRun(app, options));
-
+    // Claim the slot before any await, so two quick requests can't both start.
     const controller = new AbortController();
-    /** @type {(id: string) => void} */
-    let onStarted = () => {};
-    const started = new Promise((resolveStart) => (onStarted = resolveStart));
-    const current = { id: /** @type {string | null} */ (null), controller, done: Promise.resolve() };
-    active = current;
-    /** @type {RelayEvent | null} */
-    let ended = null;
+    const current = { id: /** @type {string | null} */ (null), controller, done: /** @type {Promise<unknown>} */ (Promise.resolve()) };
+    if (!dryRun) active = current;
     const release = () => {
       if (active === current) active = null;
     };
+    /** @type {Parameters<typeof startRun>[1]} */
+    let options;
+    try {
+      const connections = await app.home.loadConnections();
+      const steps = await chooseSteps(app, { pipeline: optString(body.pipeline, 'pipeline', 80), steps: optString(body.steps, 'steps', 500) }, connections);
+      if (!dryRun && stepsEdit(steps) && body.confirmEdits !== true) {
+        throw new HttpError(409, `Agents will edit files in ${app.root}. Confirm to start.`, { code: 'confirm-edits', root: app.root });
+      }
+      options = {
+        task,
+        steps,
+        dryRun,
+        maxBudgetUsd: optNumber(body.maxBudgetUsd, 'maxBudgetUsd', 0.01, 1000),
+        timeoutMs: optNumber(body.timeoutMs, 'timeoutMs', 1000, 6 * 3_600_000),
+      };
+    } catch (err) {
+      release();
+      throw err;
+    }
+    if (dryRun) return sendJson(res, 200, await startRun(app, options));
+
+    /** @type {(id: string) => void} */
+    let onStarted = () => {};
+    const started = new Promise((resolveStart) => (onStarted = resolveStart));
+    /** @type {RelayEvent | null} */
+    let ended = null;
     current.done = startRun(app, {
       ...options,
       signal: controller.signal,
@@ -505,7 +520,7 @@ export function createUiServer(initialApp, opts = {}) {
       if (!sameSecret(given, token)) throw new HttpError(401, 'That link has expired. Run `campfire ui` again and use the new link.');
       res.writeHead(303, {
         location: '/',
-        'set-cookie': `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/`,
+        'set-cookie': `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/`,
         'cache-control': 'no-store',
         'referrer-policy': 'no-referrer',
       });
@@ -555,6 +570,7 @@ export function createUiServer(initialApp, opts = {}) {
           const address = server.address();
           const actual = typeof address === 'object' && address ? address.port : port;
           allowedHosts = new Set([`127.0.0.1:${actual}`, `localhost:${actual}`]);
+          cookieName = `campfire_session_${actual}`;
           resolveListen(actual);
         });
       });

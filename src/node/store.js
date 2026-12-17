@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { join, dirname, resolve } from 'node:path';
 import { parseFrontmatter, stringifyFrontmatter } from '../core/frontmatter.js';
 import { assertNoSecrets } from '../core/redact.js';
+import { UserError } from './errors.js';
 
 /** @typedef {import('../core/context.js').MemoryEntry} MemoryEntry */
 /** @typedef {import('../core/context.js').Skill} Skill */
@@ -171,8 +172,10 @@ export function openProject(root) {
         const file = join(skillDir, d.name, 'SKILL.md');
         if (!existsSync(file)) continue;
         const { data, body } = parseFrontmatter(await readFile(file, 'utf8'));
+        // The folder name is the skill's name (as the Agent Skills spec requires),
+        // so a crafted `name:` line can't point anywhere else.
         skills.push({
-          name: typeof data.name === 'string' ? data.name : d.name,
+          name: d.name,
           description: typeof data.description === 'string' ? data.description : '',
           body: body.trim(),
         });
@@ -367,6 +370,6 @@ function toList(v) {
 
 /** Keep ids from escaping their folder. @param {string} name */
 function safeName(name) {
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) || name.includes('..')) throw new Error(`Invalid name "${name}"`);
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) || name.includes('..')) throw new UserError(`"${name}" isn't a valid name. Use letters, numbers, dots and dashes.`);
   return name;
 }

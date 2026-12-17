@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { redact } from '../core/redact.js';
 import { stringifyFrontmatter } from '../core/frontmatter.js';
 import { writeAtomic } from './store.js';
+import { UserError } from './errors.js';
 
 /** @typedef {import('../core/context.js').MemoryEntry} MemoryEntry */
 /** @typedef {import('../core/context.js').Skill} Skill */
@@ -37,20 +38,25 @@ export const TARGETS = {
 /** Marks a skill folder campfire wrote, so it never overwrites one you wrote. */
 export const SKILL_MARK = '<!-- campfire:managed (copied from .campfire/skills by campfire sync; edit it there) -->';
 const MAX_DESCRIPTION = 1024;
+const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Text from memory can't close or open campfire's block. */
+const unmark = (/** @type {string} */ text) => text.replace(/campfire:(begin|end|managed)/g, 'campfire-$1');
 
 /**
  * @param {MemoryEntry[]} memory
  * @param {Skill[]} skills
- * @param {string[]} providers entries restricted to these providers are included too
+ * @param {string[]} audience provider ids and connection ids that read this file;
+ *   entries restricted to any of them are included too
  */
-export function renderBlock(memory, skills, providers) {
-  const visible = memory.filter((m) => m.agents.length === 0 || m.agents.some((a) => providers.includes(a)));
+export function renderBlock(memory, skills, audience) {
+  const visible = memory.filter((m) => m.agents.length === 0 || m.agents.some((a) => audience.includes(a)));
   const lines = [BEGIN, '## Shared project memory (campfire)', ''];
   if (visible.length === 0) lines.push('_No shared memory yet._', '');
-  for (const m of visible) lines.push(`### ${m.title}`, '', m.body.trim(), '');
+  for (const m of visible) lines.push(`### ${unmark(m.title)}`, '', unmark(m.body.trim()), '');
   if (skills.length) {
     lines.push('### Skills', '', 'Full instructions live in `.campfire/skills/<name>/SKILL.md`.', '');
-    for (const s of skills) lines.push(`- **${s.name}**: ${s.description}`);
+    for (const s of skills) lines.push(`- **${s.name}**: ${unmark(s.description)}`);
     lines.push('');
   }
   lines.push(END);
@@ -63,7 +69,7 @@ export function renderBlock(memory, skills, providers) {
  */
 export function applyBlock(existing, block) {
   const start = existing.indexOf(BEGIN);
-  const end = existing.indexOf(END);
+  const end = start === -1 ? -1 : existing.indexOf(END, start + BEGIN.length);
   if (start !== -1 && end > start) return existing.slice(0, start) + block + existing.slice(end + END.length);
   const sep = existing.length === 0 ? '' : existing.endsWith('\n\n') ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
   return `${existing}${sep}${block}\n`;
@@ -76,16 +82,18 @@ export function applyBlock(existing, block) {
  * @param {Skill[]} input.skills
  * @param {string[]} input.targets keys of TARGETS
  * @param {boolean} input.write
+ * @param {{ id: string, provider: string }[]} [input.connections] so memory limited to a connection id reaches its file
  */
-export async function syncContextFiles({ root, memory, skills, targets, write }) {
+export async function syncContextFiles({ root, memory, skills, targets, write, connections = [] }) {
   const results = [];
   for (const key of targets) {
     const target = TARGETS[key];
-    if (!target) throw new Error(`Unknown sync target "${key}". Use: ${Object.keys(TARGETS).join(', ')}`);
+    if (!target) throw new UserError(`Unknown sync target "${key}". Use: ${Object.keys(TARGETS).join(', ')}`);
     const path = join(root, target.file);
     const exists = existsSync(path);
     const before = exists ? await readFile(path, 'utf8') : '';
-    const after = applyBlock(before, renderBlock(memory, skills, target.providers));
+    const audience = [...target.providers, ...connections.filter((c) => target.providers.includes(c.provider)).map((c) => c.id)];
+    const after = applyBlock(before, renderBlock(memory, skills, audience));
     const changed = before !== after;
     if (write && changed) await writeAtomic(path, after);
     results.push({ target: key, file: target.file, exists, changed, written: write && changed });
@@ -114,7 +122,7 @@ export function renderSkill(skill) {
 export async function syncSkillFolders({ root, skills, targets, write }) {
   const dirs = [...new Set(targets.map((key) => {
     const target = TARGETS[key];
-    if (!target) throw new Error(`Unknown sync target "${key}". Use: ${Object.keys(TARGETS).join(', ')}`);
+    if (!target) throw new UserError(`Unknown sync target "${key}". Use: ${Object.keys(TARGETS).join(', ')}`);
     return target.skills;
   }))];
   /** @type {Awaited<ReturnType<typeof syncSkillFolders>>} */
@@ -123,6 +131,10 @@ export async function syncSkillFolders({ root, skills, targets, write }) {
     const base = join(root, dir);
     const wanted = new Set();
     for (const skill of skills) {
+      if (!SKILL_NAME.test(skill.name) || skill.name.length > 64) {
+        results.push({ dir, skill: skill.name, action: 'skipped', reason: 'name must be lowercase letters, numbers and single hyphens', written: false });
+        continue;
+      }
       const description = skill.description.trim();
       if (!description || description.length > MAX_DESCRIPTION) {
         results.push({ dir, skill: skill.name, action: 'skipped', reason: description ? `description is over ${MAX_DESCRIPTION} characters` : 'needs a description', written: false });

@@ -9,6 +9,7 @@ import { eligibility } from '../core/router.js';
 import { PROVIDERS, providerFacts } from '../core/catalog.js';
 import { PROVIDER_IDS } from '../adapters/index.js';
 import { findExecutable } from './process.js';
+import { UserError } from './errors.js';
 
 /** @typedef {import('../core/budget.js').Connection} Connection */
 /** @typedef {import('../core/adapter.js').Availability} Availability */
@@ -40,14 +41,7 @@ export function requireProject(app) {
   return { project: app.project, root: app.root };
 }
 
-export class UserError extends Error {
-  /** @param {string} message @param {number} [code] */
-  constructor(message, code = 2) {
-    super(message);
-    this.name = 'UserError';
-    this.exitCode = code;
-  }
-}
+export { UserError };
 
 /**
  * Check every connection in parallel. Free: only local CLI commands, no model calls.
@@ -296,8 +290,12 @@ export async function connectAgent(app, name, opts = {}) {
   if (opts.limits !== undefined) conn.limits = !opts.limits || opts.limits.includes('none') ? [] : opts.limits.map(parseLimit);
 
   const adapter = app.adapters[conn.provider];
+  if (!adapter) throw new UserError(`Campfire has no adapter for "${conn.provider}" any more. Remove it with \`campfire disconnect ${conn.id}\`.`);
   const a = await adapter.check(conn);
-  if (opts.billing === undefined && a.detectedBilling !== 'unknown') conn.billing = a.detectedBilling;
+  // What the CLI reports fills in billing for new or unknown connections only;
+  // a billing the user chose is kept (and a costlier CLI report blocks routing).
+  if (opts.billing === undefined && a.detectedBilling !== 'unknown' && (!previous || conn.billing === 'unknown')) conn.billing = a.detectedBilling;
+  if (conn.billing !== 'api-key') conn.allowPaid = false;
   if (!opts.label && a.plan && conn.label === facts?.name) conn.label = `${facts.name} (${a.plan})`;
 
   await app.home.saveConnections([...connections.filter((x) => x.id !== conn.id), conn]);

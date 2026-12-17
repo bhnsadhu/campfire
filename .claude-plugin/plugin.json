@@ -7,6 +7,7 @@
   },
   "homepage": "https://github.com/bhnsadhu/campfire",
   "repository": "https://github.com/bhnsadhu/campfire",
+  "license": "MIT",
   "keywords": [
     "multi-agent",
     "codex",

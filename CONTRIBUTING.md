@@ -36,3 +36,7 @@ See [docs/integrations.md](docs/integrations.md#adding-an-agent). Every adapter 
 ## Reporting problems
 
 Bugs and ideas: [open an issue](https://github.com/bhnsadhu/campfire/issues/new/choose). Security problems: see [SECURITY.md](SECURITY.md), not a public issue.
+
+## License
+
+Campfire is released under the [MIT License](LICENSE). By sending a contribution, you agree it is released under the same license.

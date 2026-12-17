@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "A local hub where your AI coding agents share memory and skills, hand work to each other, and spend your credits honestly.",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "campfire": "./src/cli.js"

@@ -170,7 +170,7 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
   const projectFor = (args) => {
     const cwd = str(args, 'cwd', { max: 4096 });
     // Looked up on every call, so `campfire init` mid-session is picked up.
-    const root = findProjectRoot(cwd ?? app.cwd);
+    const root = findProjectRoot(cwd ?? app.cwd, app.env);
     if (!root) {
       throw new ToolError(cwd ? `No campfire in ${cwd}. Run \`campfire init\` there first.` : `No campfire in ${app.cwd}. Run \`campfire init\` in the project, or pass "cwd" with the project's folder.`);
     }

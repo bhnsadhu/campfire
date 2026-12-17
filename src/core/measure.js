@@ -105,7 +105,8 @@ function formatNumber(n, unit) {
     if (n < 1000) return `${Math.round(n)}ms`;
     const s = n / 1000;
     if (s < 60) return `${s.toFixed(1)}s`;
-    return `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+    const whole = Math.round(s);
+    return `${Math.floor(whole / 60)}m ${whole % 60}s`;
   }
   return Math.round(n).toLocaleString('en-US');
 }

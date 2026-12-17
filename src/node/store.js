@@ -1,6 +1,6 @@
 // @ts-check
 import { mkdir, readFile, writeFile, rename, readdir, rm, appendFile, stat } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { join, dirname, resolve } from 'node:path';
@@ -30,16 +30,44 @@ export function campfireHome(env = process.env) {
 }
 
 /**
- * Nearest folder at or above `start` that has a .campfire directory.
+ * Nearest folder at or above `start` that has a .campfire directory. Your own
+ * settings folder (~/.campfire) doesn't count, or every folder in your home
+ * would look like a project once you connect an agent.
  * @param {string} start
+ * @param {NodeJS.ProcessEnv} [env]
  */
-export function findProjectRoot(start) {
+export function findProjectRoot(start, env = process.env) {
+  const home = real(campfireHome(env));
   let dir = resolve(start);
   for (;;) {
-    if (existsSync(join(dir, PROJECT_DIR))) return dir;
+    const candidate = join(dir, PROJECT_DIR);
+    if (existsSync(candidate) && real(candidate) !== home) return dir;
     const parent = dirname(dir);
     if (parent === dir) return null;
     dir = parent;
+  }
+}
+
+/**
+ * The real path, so /var and /private/var (or a symlinked home) compare equal.
+ * @param {string} path
+ */
+function real(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/**
+ * Refuse to make a project where campfire keeps your own settings.
+ * @param {string} root
+ * @param {NodeJS.ProcessEnv} [env]
+ */
+export function assertProjectFolder(root, env = process.env) {
+  if (real(join(resolve(root), PROJECT_DIR)) === real(campfireHome(env))) {
+    throw new UserError(`${resolve(root)} holds campfire's own settings (${campfireHome(env)}), so it can't be a project too. Run \`campfire init\` inside a project folder.`);
   }
 }
 

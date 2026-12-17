@@ -2,7 +2,8 @@
 /**
  * Minimal frontmatter for Markdown files (memory entries, SKILL.md).
  * Supports `key: value`, `key: [a, b]`, block lists (`- item`), quoted strings,
- * true/false and numbers. Anything fancier stays a string.
+ * true/false, numbers and block text (`key: >` or `key: |` with indented lines,
+ * as many SKILL.md descriptions use). Anything fancier stays a string.
  */
 
 /** @typedef {string | number | boolean | string[]} FrontValue */
@@ -49,7 +50,9 @@ export function parseFrontmatter(text) {
   const data = {};
   /** @type {string | null} */
   let listKey = null;
-  for (const line of head.split('\n')) {
+  const lines = head.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (line.trim() === '' || line.trimStart().startsWith('#')) continue;
     const item = /^\s+-\s+(.*)$/.exec(line) ?? /^-\s+(.*)$/.exec(line);
     if (item && listKey) {
@@ -60,6 +63,15 @@ export function parseFrontmatter(text) {
     const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line);
     if (!kv) continue;
     const [, key, value] = kv;
+    const block = /^([>|])[+-]?\d?\s*(?:#.*)?$/.exec(value.trim());
+    if (block) {
+      /** @type {string[]} */
+      const text = [];
+      while (i + 1 < lines.length && (lines[i + 1].trim() === '' || /^\s/.test(lines[i + 1]))) text.push(lines[++i]);
+      data[key] = blockText(text, block[1] === '>');
+      listKey = null;
+      continue;
+    }
     if (value.trim() === '') {
       data[key] = [];
       listKey = key;
@@ -69,6 +81,26 @@ export function parseFrontmatter(text) {
     }
   }
   return { data, body };
+}
+
+/**
+ * The text of a YAML block scalar: indentation removed, and for `>` lines
+ * folded into one paragraph per blank-line-separated group.
+ * @param {string[]} lines
+ * @param {boolean} folded
+ */
+function blockText(lines, folded) {
+  const indents = lines.filter((l) => l.trim()).map((l) => /^\s*/.exec(l)?.[0].length ?? 0);
+  const cut = indents.length ? Math.min(...indents) : 0;
+  const plain = lines.map((l) => l.slice(cut).trimEnd());
+  if (!folded) return plain.join('\n').trim();
+  return plain
+    .join('\n')
+    .split(/\n{2,}/)
+    .map((para) => para.split('\n').join(' ').trim())
+    .filter(Boolean)
+    .join('\n')
+    .trim();
 }
 
 /** @param {string} s */

@@ -345,3 +345,18 @@ test('quota and sign-in errors come from the CLI, never from the model output', 
   assert.equal(processError({ ...p, stderr: 'Error: rate limit exceeded, try again later' }, 'Codex', '').kind, 'quota');
   assert.equal(processError(p, 'Codex', 'usage limit reached').kind, 'quota');
 });
+
+test('gemini: token fields it did not report stay unknown, not 0', () => {
+  const only = gemini.parseOutput(JSON.stringify({ response: 'ok', stats: { models: { 'gemini-x': { tokens: { prompt: 5000 } } } } }));
+  assert.deepEqual(only.usage.inputTokens, { known: true, value: 5000, source: 'reported' });
+  assert.equal(only.usage.outputTokens.known, false);
+  assert.equal(only.usage.cachedInputTokens.known, false);
+  const full = gemini.parseOutput(JSON.stringify({ response: 'ok', stats: { models: { a: { tokens: { prompt: 900, cached: 400, candidates: 50, thoughts: 25 } } } } }));
+  assert.equal(full.usage.inputTokens.value, 500);
+  assert.equal(full.usage.cachedInputTokens.value, 400);
+  assert.equal(full.usage.outputTokens.value, 75);
+  // Two models, one without cache numbers: the cached total is not fully known.
+  const mixed = gemini.parseOutput(JSON.stringify({ response: 'ok', stats: { models: { a: { tokens: { prompt: 10, cached: 5, candidates: 1 } }, b: { tokens: { prompt: 20, candidates: 2 } } } } }));
+  assert.equal(mixed.usage.cachedInputTokens.known, false);
+  assert.equal(mixed.usage.outputTokens.value, 3);
+});

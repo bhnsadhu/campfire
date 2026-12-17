@@ -125,3 +125,12 @@ test('an oversized handoff is trimmed to fit, not dropped', () => {
   assert.match(packet.text, /Handoff from claude-pro/);
   assert.match(packet.text, /campfire trimmed \d+ characters of this handoff/);
 });
+
+test('frontmatter reads folded and literal block descriptions', () => {
+  const folded = parseFrontmatter('---\nname: deploy\ndescription: >-\n  Deploys the app\n  to staging.\n\n  Asks first.\ntags: [ops]\n---\nbody\n');
+  assert.equal(folded.data.description, 'Deploys the app to staging.\nAsks first.');
+  assert.deepEqual(folded.data.tags, ['ops']);
+  const literal = parseFrontmatter('---\ndescription: |\n  line one\n    indented\nname: x\n---\n');
+  assert.equal(literal.data.description, 'line one\n  indented');
+  assert.equal(literal.data.name, 'x');
+});

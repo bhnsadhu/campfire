@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { known, unknown, fromMaybe, sumMeasured, addMeasured, formatMeasured, formatTotal } from '../src/core/measure.js';
+import { parseResetsAt } from '../src/core/adapter.js';
 import { emptyUsage, makeUsage, totalUsage, tokensOf } from '../src/core/usage.js';
 
 test('known rejects non-finite numbers', () => {
@@ -44,6 +45,7 @@ test('formatMeasured marks estimates', () => {
   assert.equal(formatMeasured(known(0.0042, 'estimated'), 'usd'), '~$0.0042');
   assert.equal(formatMeasured(known(1234, 'reported'), 'tokens'), '1,234');
   assert.equal(formatMeasured(known(65_000, 'counted'), 'ms'), '1m 5s');
+  assert.equal(formatMeasured(known(119_600, 'counted'), 'ms'), '2m 0s', 'never "1m 60s"');
   assert.equal(formatMeasured(unknown('x'), 'usd'), 'unknown');
 });
 
@@ -56,4 +58,11 @@ test('usage helpers fill gaps with explicit unknowns', () => {
   assert.equal(t.inputTokens.value, 100);
   assert.equal(t.inputTokens.complete, false);
   assert.deepEqual(tokensOf(makeUsage({ inputTokens: known(1, 'reported'), outputTokens: known(2, 'reported') })), known(3, 'reported'));
+});
+
+test('reset times are read only when they carry a time zone', () => {
+  assert.equal(parseResetsAt('limit resets at 2026-12-17T10:00:00+00:00'), '2026-12-17T10:00:00.000Z');
+  assert.equal(parseResetsAt('resets 2026-12-17T10:00:00-0800'), '2026-12-17T18:00:00.000Z');
+  assert.equal(parseResetsAt('resets at 2026-12-17T10:00:00Z'), '2026-12-17T10:00:00.000Z');
+  assert.equal(parseResetsAt('resets at 2026-12-17T10:00:00'), undefined);
 });

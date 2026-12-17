@@ -38,25 +38,27 @@ export function parseOutput(stdout) {
   const error = data.error ? (typeof data.error === 'string' ? data.error : data.error.message ?? JSON.stringify(data.error)) : null;
   const models = data.stats?.models;
   const reason = 'not in Gemini CLI output';
-  let found = false;
-  const t = { prompt: 0, cached: 0, output: 0 };
-  if (models && typeof models === 'object') {
-    for (const m of Object.values(models)) {
-      const tk = m?.tokens;
-      if (!tk || typeof tk !== 'object') continue;
-      if (typeof tk.prompt === 'number' || typeof tk.candidates === 'number') found = true;
-      t.prompt += typeof tk.prompt === 'number' ? tk.prompt : 0;
-      t.cached += typeof tk.cached === 'number' ? tk.cached : 0;
-      t.output += (typeof tk.candidates === 'number' ? tk.candidates : 0) + (typeof tk.thoughts === 'number' ? tk.thoughts : 0);
-    }
-  }
+  // A field counts only if every model that reported tokens reported it, so a
+  // missing number stays unknown instead of becoming 0.
+  /** @type {any[]} */
+  const reports = models && typeof models === 'object' ? Object.values(models).map((m) => m?.tokens).filter((tk) => tk && typeof tk === 'object') : [];
+  /** @param {string} key */
+  const sum = (key) => (reports.length > 0 && reports.every((tk) => typeof tk[key] === 'number') ? reports.reduce((n, tk) => n + tk[key], 0) : null);
+  /** @param {string} key */
+  const sumOrZero = (key) => reports.reduce((n, tk) => n + (typeof tk[key] === 'number' ? tk[key] : 0), 0);
+  const prompt = sum('prompt');
+  const cached = sum('cached');
+  const candidates = sum('candidates');
+  const notes = ['Gemini CLI token fields are read defensively (not documented)'];
+  if (prompt !== null && cached === null) notes.push('Gemini CLI did not say how many prompt tokens came from its cache');
   const usage = makeUsage(
     {
-      inputTokens: found ? known(Math.max(0, t.prompt - t.cached), 'reported') : unknown(reason),
-      cachedInputTokens: found ? known(t.cached, 'reported') : unknown(reason),
-      outputTokens: found ? known(t.output, 'reported') : unknown(reason),
+      inputTokens: prompt !== null ? known(Math.max(0, prompt - (cached ?? 0)), 'reported') : unknown(reason),
+      cachedInputTokens: cached !== null ? known(cached, 'reported') : unknown(reason),
+      // Thinking tokens are output too; a model that doesn't think simply has none.
+      outputTokens: candidates !== null ? known(candidates + sumOrZero('thoughts'), 'reported') : unknown(reason),
       costUsd: unknown('Gemini CLI reports tokens but no cost'),
-      notes: ['Gemini CLI token fields are read defensively (not documented)'],
+      notes,
     },
     reason,
   );

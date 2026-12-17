@@ -232,3 +232,75 @@ test('doctor flags paid-route variables without printing their values', async ()
     await s.cleanup();
   }
 });
+
+test('your home folder is not a project just because campfire keeps settings there', async () => {
+  const s = await sandbox();
+  try {
+    // Settings live in <home>/.campfire, like a real install.
+    const env = { ...s.env, CAMPFIRE_HOME: join(s.dir, '.campfire') };
+    const inHome = (args) => cli(args, { cwd: s.project, env });
+    const connect = await inHome(['connect', 'claude']);
+    assert.equal(connect.code, 0, connect.stderr);
+    const run = await inHome(['run', 'Fix the tests', '--yes']);
+    assert.equal(run.code, 2);
+    assert.match(run.stderr, /campfire init/);
+    const initHome = await cli(['init'], { cwd: s.dir, env });
+    assert.equal(initHome.code, 2);
+    assert.match(initHome.stderr, /can't be a project too/);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('bad budgets and missing skill files get a plain message', async () => {
+  const s = await sandbox();
+  try {
+    await s.run(['init']);
+    await s.run(['connect', 'claude']);
+    for (const bad of ['--max-budget-usd=0', '--max-budget-usd=1,5', '--max-budget-usd=-2']) {
+      const r = await s.run(['run', 'x', bad, '--yes']);
+      assert.equal(r.code, 2, bad);
+      assert.match(r.stderr, /Bad --max-budget-usd/);
+    }
+    const missing = await s.run(['skills', 'import', './skils/foo']);
+    assert.equal(missing.code, 2);
+    assert.match(missing.stderr, /No file or folder at/);
+    assert.doesNotMatch(missing.stderr, /at .*\.js:\d+/, 'no stack trace');
+    const noFile = await s.run(['skills', 'add', 'x', '--description', 'd', '--file', 'missing.md']);
+    assert.equal(noFile.code, 2);
+    assert.match(noFile.stderr, /No file at missing.md/);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('importing a SKILL.md names the skill after its folder and keeps a multi-line description', async () => {
+  const s = await sandbox();
+  try {
+    await s.run(['init']);
+    const folder = join(s.project, '.claude', 'skills', 'deploy');
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, 'SKILL.md'), '---\ndescription: >-\n  Deploys the app\n  to staging.\n---\n1. Build\n');
+    const r = await s.run(['skills', 'import', join(folder, 'SKILL.md'), '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).name, 'deploy');
+    const show = await s.run(['skills', 'show', 'deploy', '--json']);
+    assert.equal(JSON.parse(show.stdout).description, 'Deploys the app to staging.');
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('a dry run says it was not saved instead of pointing at an older run', async () => {
+  const s = await sandbox();
+  try {
+    await s.run(['init']);
+    await s.run(['connect', 'claude']);
+    const r = await s.run(['run', 'Plan it', '--dry-run']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /Dry runs are not saved/);
+    assert.doesNotMatch(r.stdout, /Details: campfire report/);
+  } finally {
+    await s.cleanup();
+  }
+});

@@ -22,7 +22,7 @@ import { UserError } from './errors.js';
  * @param {{ cwd: string, env?: NodeJS.ProcessEnv }} opts
  */
 export function openApp({ cwd, env = process.env }) {
-  const root = findProjectRoot(cwd);
+  const root = findProjectRoot(cwd, env);
   const project = root ? openProject(root) : null;
   const home = openHome(campfireHome(env));
   const adapters = createAdapters({ env });
@@ -129,7 +129,7 @@ export async function startRun(app, opts) {
   const [memory, skills] = await Promise.all([project.loadMemory(), project.loadSkills()]);
   const steps = opts.steps.map((s) => ({
     ...s,
-    ...(opts.maxBudgetUsd && !s.maxBudgetUsd ? { maxBudgetUsd: opts.maxBudgetUsd } : {}),
+    ...(opts.maxBudgetUsd !== undefined && s.maxBudgetUsd === undefined ? { maxBudgetUsd: opts.maxBudgetUsd } : {}),
     ...(opts.timeoutMs && !s.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
   }));
   let saving = Promise.resolve();

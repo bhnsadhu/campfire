@@ -25,7 +25,7 @@ import {
   listRuns,
   stepsEdit,
 } from './app.js';
-import { openProject } from './store.js';
+import { openProject, assertProjectFolder } from './store.js';
 import { syncContextFiles, syncSkillFolders } from './sync.js';
 import { usageSummary } from '../core/report.js';
 import { suggest } from '../core/catalog.js';
@@ -322,6 +322,7 @@ export function createUiServer(initialApp, opts = {}) {
     if (resource === 'status' && method === 'GET') return sendJson(res, 200, { ...(await statusSnapshot(app)), activeRun: active?.id ?? null });
 
     if (resource === 'init' && method === 'POST') {
+      assertProjectFolder(app.cwd, app.env);
       const project = openProject(app.cwd);
       const { created } = await project.init();
       if (!(await project.loadPipeline('relay'))) await project.savePipeline('relay', DEFAULT_RELAY);

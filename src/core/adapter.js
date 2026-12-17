@@ -85,7 +85,8 @@ export const QUOTA_PATTERN =
 export function parseResetsAt(text) {
   const epoch = /resets?(?:_at|At)?["':\s]+(\d{10})\b/i.exec(text);
   if (epoch) return new Date(Number(epoch[1]) * 1000).toISOString();
-  const iso = /resets?\s+(?:at\s+)?(\d{4}-\d{2}-\d{2}T[\d:.]+Z?)/i.exec(text);
+  // Only a time with a zone: one without would be read in this machine's zone and could be hours off.
+  const iso = /resets?\s+(?:at\s+)?(\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2}))/i.exec(text);
   if (iso && Number.isFinite(Date.parse(iso[1]))) return new Date(iso[1]).toISOString();
   return undefined;
 }

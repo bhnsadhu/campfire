@@ -3,10 +3,10 @@
 import { parseArgs } from 'node:util';
 import { readFile, mkdtemp, rm, mkdir, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve, basename } from 'node:path';
+import { join, resolve, basename, dirname } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { openApp, requireProject, checkAll, chooseSteps, startRun, UserError, agentRows, detectInstalled, statusSnapshot, connectAgent, disconnectAgent, listRuns, stepsEdit } from './node/app.js';
-import { openProject, openHome, campfireHome } from './node/store.js';
+import { openProject, openHome, campfireHome, assertProjectFolder } from './node/store.js';
 import { syncContextFiles, syncSkillFolders, TARGETS } from './node/sync.js';
 import { palette, supportsColor, FLAME, pad, truncate, indent } from './node/term.js';
 import { PAID_ENV as CLAUDE_PAID } from './adapters/claude-code.js';
@@ -236,6 +236,13 @@ function timeToMs(s) {
   return Math.round(n * (unit === 'ms' ? 1 : unit === 's' ? 1000 : unit === 'm' ? 60_000 : 3_600_000));
 }
 
+/** @param {string} s */
+function usd(s) {
+  const n = Number(String(s).trim().replace(/^\$/, ''));
+  if (!Number.isFinite(n) || n <= 0) throw new UserError(`Bad --max-budget-usd "${s}". Use a dollar amount above 0, e.g. 0.50`);
+  return n;
+}
+
 /** @param {string | undefined} s */
 function list(s) {
   return s ? s.split(',').map((x) => x.trim()).filter(Boolean) : [];
@@ -300,6 +307,7 @@ function nextHint(app, connected, found, memories) {
 /** @param {App} app @param {Flags} flags */
 async function init(app, flags) {
   const root = resolve(app.cwd);
+  assertProjectFolder(root, app.env);
   const project = openProject(root);
   const { created } = await project.init();
   if (!(await project.loadPipeline('relay'))) await project.savePipeline('relay', DEFAULT_RELAY);
@@ -396,8 +404,12 @@ function relayPrinter(o) {
   /** @type {NodeJS.Timeout | null} */
   let ticker = null;
   let started = 0;
+  const stop = () => {
+    if (ticker) clearInterval(ticker);
+    ticker = null;
+  };
   /** @param {RelayEvent} e */
-  return (e) => {
+  const print = (e) => {
     const s = e.step;
     if (!s) return;
     const n = e.run.steps.indexOf(s) + 1;
@@ -413,10 +425,7 @@ function relayPrinter(o) {
       } else out(`${head} working…`);
       return;
     }
-    if (ticker) {
-      clearInterval(ticker);
-      ticker = null;
-    }
+    stop();
     if (tty && (e.type === 'step:end' || e.type === 'step:retry')) process.stdout.write('\r\x1b[2K');
     if (e.type === 'step:retry') {
       out(`${head} ${c.yellow('out of credits')} ${c.dim(`→ passing to the next free agent (${truncate(s.error?.message ?? '', 60)})`)}`);
@@ -453,6 +462,7 @@ function relayPrinter(o) {
       for (const l of firstLines) out(c.dim(`      ${truncate(l.trim(), 96)}`));
     }
   };
+  return Object.assign(print, { stop });
 }
 
 /** @param {App} app @param {string[]} args @param {Flags} flags */
@@ -485,15 +495,16 @@ async function run(app, args, flags) {
     process.once('SIGINT', () => process.exit(130));
   };
   process.once('SIGINT', onSigint);
+  const printer = flags.json ? undefined : relayPrinter({ verbose: flags.verbose, labels });
   try {
     const result = await startRun(app, {
       task,
       steps,
       dryRun,
       signal: controller.signal,
-      maxBudgetUsd: flags['max-budget-usd'] ? Number(flags['max-budget-usd']) : undefined,
+      maxBudgetUsd: flags['max-budget-usd'] !== undefined ? usd(flags['max-budget-usd']) : undefined,
       timeoutMs: flags.timeout ? timeToMs(flags.timeout) : undefined,
-      onEvent: flags.json ? undefined : relayPrinter({ verbose: flags.verbose, labels }),
+      onEvent: printer,
     });
     if (flags.json) return void json(result);
     out();
@@ -501,6 +512,8 @@ async function run(app, args, flags) {
     if (result.status === 'blocked') process.exitCode = 3;
     else if (result.status === 'failed' || result.status === 'cancelled') process.exitCode = 1;
   } finally {
+    // An error mid-step must not leave the "working…" ticker keeping campfire alive.
+    printer?.stop();
     process.removeListener('SIGINT', onSigint);
   }
 }
@@ -517,7 +530,8 @@ function renderRunSummary(r) {
     const unknownCount = Object.values(t).reduce((n, x) => n + x.unknownCount, 0);
     if (unknownCount) lines.push(c.dim(`  ${unknownCount} value(s) weren't reported by an agent, so totals marked ≥ are lower bounds.`));
   }
-  lines.push(c.dim(`  Details: campfire report ${r.status === 'planned' ? '' : r.id}`.trimEnd()));
+  if (r.status === 'planned') lines.push(c.dim('  Dry runs are not saved. Add --json to keep the plan.'));
+  else lines.push(c.dim(`  Details: campfire report ${r.id}`));
   return lines.join('\n');
 }
 
@@ -689,7 +703,11 @@ async function skills(app, args, flags) {
   if (sub === 'add') {
     const name = rest[0];
     if (!name || !flags.description) throw new UserError(COMMAND_HELP.skills);
-    const body = flags.file ? await readFile(flags.file, 'utf8') : flags.body ?? rest.slice(1).join(' ');
+    const body = flags.file
+      ? await readFile(flags.file, 'utf8').catch(() => {
+          throw new UserError(`No file at ${flags.file}.`);
+        })
+      : flags.body ?? rest.slice(1).join(' ');
     const saved = await project.saveSkill({ name, description: flags.description, body });
     if (flags.json) return json({ name: saved });
     out(`${c.green('✓')} Shared skill ${c.bold(saved)} ${c.dim(`(.campfire/skills/${saved}/SKILL.md)`)}`);
@@ -698,9 +716,15 @@ async function skills(app, args, flags) {
   if (sub === 'import') {
     const target = rest[0];
     if (!target) throw new UserError(COMMAND_HELP.skills);
-    const path = (await stat(target)).isDirectory() ? join(target, 'SKILL.md') : target;
-    const { data, body } = parseFrontmatter(await readFile(path, 'utf8'));
-    const name = typeof data.name === 'string' ? data.name : basename(resolve(target)).replace(/\.md$/i, '');
+    const info = await stat(target).catch(() => null);
+    if (!info) throw new UserError(`No file or folder at ${target}. Give a skill folder or its SKILL.md.`);
+    const path = info.isDirectory() ? join(target, 'SKILL.md') : target;
+    const text = await readFile(path, 'utf8').catch(() => null);
+    if (text === null) throw new UserError(`No SKILL.md at ${path}.`);
+    const { data, body } = parseFrontmatter(text);
+    // A SKILL.md is named by its folder, as Claude Code and Codex do.
+    const fallback = /^skill\.md$/i.test(basename(path)) ? basename(dirname(resolve(path))) : basename(resolve(path)).replace(/\.md$/i, '');
+    const name = typeof data.name === 'string' ? data.name : fallback;
     const description = typeof data.description === 'string' ? data.description : '';
     const saved = await project.saveSkill({ name, description, body });
     if (flags.json) return json({ name: saved, from: path });

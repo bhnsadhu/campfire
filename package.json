@@ -20,7 +20,8 @@
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
     "demo": "node src/cli.js demo",
-    "ui": "node src/cli.js ui"
+    "ui": "node src/cli.js ui",
+    "site": "node scripts/build-site.mjs"
   },
   "repository": {
     "type": "git",

@@ -1,0 +1,24 @@
+# campfire
+
+> Campfire connects the coding agents you already use (Claude Code, Codex, Gemini CLI, Grok Build) so they share project memory and skills, hand work to each other, and show honestly what each step used. It runs locally, uses each agent's official CLI and your own plans, never stores credentials, and blocks paid usage unless you allow it.
+
+Source: https://github.com/bhnsadhu/campfire
+Requires: Node.js 22 or newer. No other dependencies.
+
+## If a user asked you to set up campfire
+
+Ask the user before installing anything, and never sign in to an agent service for them; they sign in with that agent's own CLI.
+
+1. Try it with mock agents (no accounts, no cost): `npx github:bhnsadhu/campfire demo`
+2. Install: `npm install -g github:bhnsadhu/campfire`
+3. In the project folder: `campfire init`
+4. Connect agents the user is already signed in to: `campfire connect claude`, `campfire connect codex`. Campfire checks sign-in and billing with each CLI's own status command. If it says billing is unknown, ask the user how that agent is billed, then run `campfire connect <agent> --billing free|subscription --confirm-billing`.
+5. Share what every agent should know: `campfire memory add "<title>" "<text>"`
+6. Run a task through plan, build and review: `campfire run "<task>"` (add `--dry-run` to preview the routing without calling any agent)
+7. Optional, campfire's tools inside Claude Code: `claude mcp add --scope user campfire -- campfire mcp`. Inside Codex: `codex mcp add campfire -- campfire mcp`, then set `tool_timeout_sec = 900` under `[mcp_servers.campfire]` in `~/.codex/config.toml`.
+
+## Docs
+
+- [How it's built](https://github.com/bhnsadhu/campfire/blob/main/docs/architecture.md)
+- [Agent integrations: what's verified and what isn't](https://github.com/bhnsadhu/campfire/blob/main/docs/integrations.md)
+- [Campfire inside your agents (MCP)](https://github.com/bhnsadhu/campfire/blob/main/docs/mcp.md)

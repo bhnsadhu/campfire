@@ -4,6 +4,8 @@ import { runRelay, DEFAULT_RELAY, normalizeStep } from '../src/core/relay.js';
 import { createMockAdapter, demoCrew } from '../src/core/mock-adapter.js';
 import { renderRun, renderUsage, usageSummary } from '../src/core/report.js';
 import { suggest } from '../src/core/catalog.js';
+import { makeUsage } from '../src/core/usage.js';
+import { known } from '../src/core/measure.js';
 
 function memLedger() {
   /** @type {import('../src/core/budget.js').LedgerEntry[]} */
@@ -149,4 +151,43 @@ test('suggestions skip connected providers and put free tiers first', () => {
   const s = suggest([{ provider: 'claude-code' }]);
   assert.ok(!s.some((p) => p.id === 'claude-code'));
   assert.equal(s[0].freeTier.status, 'limited');
+});
+
+test('a cancelled attempt is still in the ledger', async () => {
+  const controller = new AbortController();
+  const ledger = memLedger();
+  const promise = runRelay({ ...base(), steps: [{ role: 'build' }], connections: demoCrew({ delayMs: 50 }), ledger, signal: controller.signal });
+  setTimeout(() => controller.abort(), 10);
+  const run = await promise;
+  assert.equal(run.status, 'cancelled');
+  assert.deepEqual(ledger.all.map((e) => e.outcome), ['cancelled']);
+  assert.equal(run.steps[0].attempts[0].outcome, 'cancelled');
+});
+
+test('usage from an attempt that hit a quota still counts in the run totals', async () => {
+  const mock = createMockAdapter();
+  const partial = {
+    ...mock,
+    run: async (r) => {
+      if (r.connection.id !== 'broke') return mock.run(r);
+      return {
+        ok: false,
+        text: '',
+        usage: makeUsage({ inputTokens: known(700, 'reported'), outputTokens: known(30, 'reported') }),
+        error: { kind: 'quota', message: 'usage limit reached' },
+        sessionId: null,
+        warnings: [],
+      };
+    },
+  };
+  const [ember, flint] = demoCrew();
+  const broke = { ...ember, id: 'broke', roles: ['*'] };
+  const run = await runRelay({ ...base(), adapters: { mock: partial }, steps: [{ role: 'build' }], connections: [broke, flint], ledger: memLedger() });
+  assert.equal(run.status, 'completed');
+  const [first, second] = run.steps[0].attempts;
+  assert.equal(first.usage?.inputTokens.value, 700);
+  assert.ok(second.usage?.inputTokens.known);
+  assert.equal(run.steps[0].usage, second.usage, "the step shows its last attempt's usage");
+  assert.equal(run.totals?.inputTokens.value, 700 + (second.usage?.inputTokens.value ?? 0));
+  assert.equal(run.totals?.inputTokens.complete, true);
 });

@@ -14,7 +14,7 @@ Campfire only uses each vendor's official CLI, the way the vendor documents for 
 
 | | |
 | --- | --- |
-| Run | `claude -p "<prompt>" --output-format json`, in the project folder |
+| Run | `claude -p --output-format json`, in the project folder, with the prompt on stdin (with no prompt argument, `-p` reads stdin; the CLI says so when stdin is empty) |
 | Edits | build/fix steps: `--permission-mode acceptEdits`; other steps: `--permission-mode default --allowedTools Read,Grep,Glob --disallowedTools Edit,Write,NotebookEdit` |
 | Signed in? Billing? | `claude auth status` (JSON): `loggedIn`, `authMethod`, `subscriptionType`. Campfire keeps those three and drops the rest, including email and organization. |
 | Usage | Tokens per model (`modelUsage`) and `total_cost_usd`, which is a client-side estimate at list price. On a subscription, campfire shows it as an estimate and the billed amount as your plan, not as money spent. |
@@ -22,7 +22,8 @@ Campfire only uses each vendor's official CLI, the way the vendor documents for 
 | Paid-route guard | In `-p` mode Claude Code uses `ANTHROPIC_API_KEY` whenever it's set. Campfire removes it (and `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`) unless the connection is pay-as-you-go with paid use allowed. |
 | Caps | `--max-budget-usd` is passed when you set a per-step budget. |
 | Policy | Anthropic's terms say developers must not collect, store or intermediate Claude.ai credentials. Campfire runs your own unmodified `claude` binary, signed in by you, and never touches its credentials. |
-| Tested with | Claude Code 2.1.185 (`--version`, `auth status`). No model call has been made by the test suite. |
+| Errors | A usage limit or sign-in problem is read from the CLI's error text, never from the model's answer. Running out of turns (`error_max_turns`) is a plain failure. |
+| Tested with | Claude Code 2.1.185 (`--version`, `auth status`, and `-p` with empty stdin, which errors before any model call). No model call has been made by the test suite. |
 
 Sources: [headless](https://code.claude.com/docs/en/headless), [CLI reference](https://code.claude.com/docs/en/cli-reference), [authentication](https://code.claude.com/docs/en/authentication), [costs](https://code.claude.com/docs/en/costs), [legal and compliance](https://code.claude.com/docs/en/legal-and-compliance).
 

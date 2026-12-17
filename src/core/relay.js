@@ -45,8 +45,9 @@ import { availability as makeAvailability } from './adapter.js';
 /**
  * @typedef {object} Attempt
  * @property {string} connectionId
- * @property {'ok'|'failed'|'quota'} outcome
+ * @property {'ok'|'failed'|'quota'|'cancelled'} outcome
  * @property {string} [message]
+ * @property {Usage} [usage]  what this attempt reported (older runs lack it)
  */
 
 /**
@@ -65,7 +66,7 @@ import { availability as makeAvailability } from './adapter.js';
  * @property {number} promptChars
  * @property {string} output
  * @property {Handoff | null} handoff
- * @property {Usage | null} usage
+ * @property {Usage | null} usage  the last attempt's usage; every attempt's is in `attempts`
  * @property {AgentError | null} error
  * @property {string | null} sessionId
  * @property {string[]} warnings
@@ -333,22 +334,22 @@ export async function runRelay(input) {
       if (!usage.durationMs.known) usage = { ...usage, durationMs: known(now() - started, 'counted') };
       usage = settleBilled(usage, c);
 
-      const outcome = result.ok ? 'ok' : result.error?.kind === 'quota' ? 'quota' : 'failed';
-      if (result.error?.kind !== 'cancelled') {
-        await ledger.append({
-          ts: new Date(now()).toISOString(),
-          runId: run.id,
-          stepId: step.id,
-          connectionId: c.id,
-          provider: c.provider,
-          billing: c.billing,
-          outcome,
-          usage,
-          ...(result.error?.resetsAt ? { resetsAt: result.error.resetsAt } : {}),
-        });
-      }
-      rec.attempts.push({ connectionId: c.id, outcome, ...(result.error ? { message: result.error.message } : {}) });
-      rec.usage = rec.usage ? mergeUsage(rec.usage, usage) : usage;
+      /** @type {Attempt['outcome']} */
+      const outcome = result.ok ? 'ok' : result.error?.kind === 'quota' ? 'quota' : result.error?.kind === 'cancelled' ? 'cancelled' : 'failed';
+      // A cancelled attempt still used the account until it was stopped, so it counts too.
+      await ledger.append({
+        ts: new Date(now()).toISOString(),
+        runId: run.id,
+        stepId: step.id,
+        connectionId: c.id,
+        provider: c.provider,
+        billing: c.billing,
+        outcome,
+        usage,
+        ...(result.error?.resetsAt ? { resetsAt: result.error.resetsAt } : {}),
+      });
+      rec.attempts.push({ connectionId: c.id, outcome, usage, ...(result.error ? { message: result.error.message } : {}) });
+      rec.usage = usage;
       rec.output = cap(result.text);
       rec.sessionId = result.sessionId;
       rec.warnings.push(...result.warnings);
@@ -386,30 +387,21 @@ export async function runRelay(input) {
 
   run.status = stop ?? (dryRun ? 'planned' : 'completed');
   run.finishedAt = new Date(now()).toISOString();
-  run.totals = totalUsage(run.steps.flatMap((s) => (s.usage ? [s.usage] : [])));
+  run.totals = totalUsage(run.steps.flatMap(stepUsages));
   emit({ type: 'run:end', run });
   return run;
 }
 
 /**
- * Two attempts at one step: add what both reported.
- * @param {Usage} a
- * @param {Usage} b
- * @returns {Usage}
+ * Every attempt's usage, so a step that moved to another agent after a quota
+ * error still counts what the first agent used.
+ * @param {StepRecord} s
+ * @returns {Usage[]}
  */
-function mergeUsage(a, b) {
-  const t = totalUsage([a, b]);
-  /** @param {import('./measure.js').Total} x */
-  const back = (x) => (x.complete && x.source ? known(x.value, x.source) : unknown('one attempt did not report it'));
-  return {
-    inputTokens: back(t.inputTokens),
-    outputTokens: back(t.outputTokens),
-    cachedInputTokens: back(t.cachedInputTokens),
-    costUsd: back(t.costUsd),
-    billedUsd: back(t.billedUsd),
-    durationMs: back(t.durationMs),
-    notes: [...new Set([...a.notes, ...b.notes])],
-  };
+export function stepUsages(s) {
+  const each = s.attempts.flatMap((a) => (a.usage ? [a.usage] : []));
+  if (each.length === s.attempts.length && each.length > 0) return each;
+  return s.usage ? [s.usage] : [];
 }
 
 /**

@@ -107,3 +107,21 @@ test('prompt starts with "# ", names the step and asks for a handoff', () => {
   assert.match(prompt, /## Handoff/);
   assert.doesNotMatch(prompt, /## Shared context/);
 });
+
+test('an oversized handoff is trimmed to fit, not dropped', () => {
+  const summary = 'Changed the parser. '.repeat(2000);
+  const packet = buildContextPacket({
+    memory,
+    skills,
+    scope: { maxChars: 6000 },
+    audience,
+    handoff: { fromStep: '1-plan', role: 'plan', agent: 'claude-pro', summary, derived: false },
+  });
+  const item = packet.manifest.find((m) => m.kind === 'handoff');
+  assert.equal(item?.included, true);
+  assert.match(item?.reason ?? '', /trimmed/);
+  assert.equal(packet.truncated, true);
+  assert.ok(packet.chars <= 6000);
+  assert.match(packet.text, /Handoff from claude-pro/);
+  assert.match(packet.text, /campfire trimmed \d+ characters of this handoff/);
+});

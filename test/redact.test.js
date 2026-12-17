@@ -45,3 +45,24 @@ test('assertNoSecrets throws a helpful error', () => {
   });
   assert.doesNotThrow(() => assertNoSecrets('nothing to see', 'x'));
 });
+
+test('usage numbers and limit specs are not secrets', () => {
+  const text = [
+    'limits: tokens:200000/5h',
+    'inputTokens: 12345678',
+    'max_tokens = 40960000',
+    'token_count: 99999999',
+    'apiKey: process.env.ANTHROPIC_API_KEY',
+    'GITHUB_TOKEN=${GITHUB_TOKEN}',
+    'password: <your password>',
+  ].join('\n');
+  assert.deepEqual(findSecrets(text), []);
+  assert.equal(redact(text).text, text);
+});
+
+test('real-looking assignments are still caught, including JSON keys', () => {
+  for (const line of ['GITHUB_TOKEN=abc123def456ghi', 'SECRET_KEY_BASE: f00dfacef00dface', '"apiKey": "k3y-value-here"', 'client_secret=Zm9vYmFyYmF6cXV4', 'DB_PASSWORD="correcthorsebattery"']) {
+    assert.equal(findSecrets(line).length, 1, line);
+    assert.match(redact(line).text, /\[redacted:secret-assignment\]/, line);
+  }
+});

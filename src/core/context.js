@@ -44,7 +44,7 @@ import { redact } from './redact.js';
  * @property {number} chars
  * @property {boolean} included
  * @property {number} redactions
- * @property {string} [reason] why it was left out
+ * @property {string} [reason] why it was left out or trimmed
  */
 
 /**
@@ -124,6 +124,15 @@ export function buildContextPacket({ memory, skills, scope, audience, handoff })
     const chars = clean.text.length;
     if (used + chars > maxChars) {
       truncated = true;
+      // The handoff is what the next agent most needs: keep its start rather than drop it.
+      const room = maxChars - used - 120;
+      if (kind === 'handoff' && room >= 500) {
+        const kept = `${clean.text.slice(0, room)}\n\n[campfire trimmed ${chars - room} characters of this handoff to fit the context limit]\n`;
+        used += kept.length;
+        parts.push(kept);
+        manifest.push({ kind, id, title, chars: kept.length, included: true, redactions: clean.count, reason: `trimmed from ${chars} characters` });
+        return;
+      }
       manifest.push({ kind, id, title, chars, included: false, redactions: clean.count, reason: 'context limit' });
       return;
     }

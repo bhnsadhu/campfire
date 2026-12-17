@@ -49,8 +49,9 @@ const WRITE_TOOLS = 'Edit,Write,NotebookEdit';
  * @returns {string[]}
  */
 export function buildArgs(req) {
-  // The prompt always starts with "# ", so it can't be read as a flag.
-  const args = ['-p', req.prompt, '--output-format', 'json'];
+  // The prompt goes over stdin (`claude -p` reads it there when no prompt
+  // argument is given), so it never shows up in `ps` or hits argv limits.
+  const args = ['-p', '--output-format', 'json'];
   if (req.permissions === 'edit') {
     args.push('--permission-mode', 'acceptEdits');
   } else {
@@ -185,7 +186,7 @@ export function createClaudeCode(deps = {}) {
       const bin = await resolveBinary(req.connection, ['claude'], env);
       if (!bin) return failure({ kind: 'not-installed', message: 'Claude Code (`claude`) is not installed' }, 'not run');
       const warnings = removed.length ? [`removed ${removed.join(', ')} so this run stays on your plan`] : [];
-      const p = await run(bin.path, buildArgs(req), { cwd: req.cwd, env, timeoutMs: req.timeoutMs, signal: req.signal });
+      const p = await run(bin.path, buildArgs(req), { cwd: req.cwd, env, input: req.prompt, timeoutMs: req.timeoutMs, signal: req.signal });
       const parsed = parseResult(p.stdout);
       const usage = parsed.data ? usageFrom(parsed.data, req.connection.billing) : makeUsage({}, 'Claude Code printed no result');
       if (parsed.data && Array.isArray(parsed.data.permission_denials) && parsed.data.permission_denials.length) {
@@ -198,7 +199,12 @@ export function createClaudeCode(deps = {}) {
       if (parsed.subtype === 'error_max_budget_usd') {
         return { ok: false, text: parsed.text, usage, error: { kind: 'failed', message: "stopped at this step's --max-budget-usd cap" }, sessionId: parsed.sessionId, warnings };
       }
-      const error = processError(p, 'Claude Code', oneLine(parsed.text || ''));
+      if (parsed.subtype === 'error_max_turns') {
+        return { ok: false, text: parsed.text, usage, error: { kind: 'failed', message: 'Claude Code hit its turn limit before finishing' }, sessionId: parsed.sessionId, warnings };
+      }
+      // No result JSON at all: whatever it printed is an error message, not an answer.
+      const detail = parsed.data ? parsed.text : p.stdout.slice(-2000);
+      const error = processError(p, 'Claude Code', oneLine(detail || ''));
       return { ok: false, text: parsed.text, usage, error, sessionId: parsed.sessionId, warnings };
     },
   };

@@ -84,7 +84,9 @@ export function processError(p, name, detail = '') {
   if (p.spawnError) return { kind: 'failed', message: `could not start ${name}: ${p.spawnError}` };
   if (p.cancelled) return { kind: 'cancelled', message: 'cancelled' };
   if (p.timedOut) return { kind: 'timeout', message: `${name} took too long and was stopped` };
-  const text = `${detail}\n${p.stderr}\n${p.stdout.slice(-4000)}`;
+  // Only the CLI's own error text: stdout holds the model's words, and an
+  // answer that talks about "rate limits" must not read as a quota error.
+  const text = `${detail}\n${p.stderr}`;
   if (QUOTA_PATTERN.test(text)) {
     const resetsAt = parseResetsAt(text);
     return { kind: 'quota', message: oneLine(detail || p.stderr || 'usage limit reached'), ...(resetsAt ? { resetsAt } : {}) };

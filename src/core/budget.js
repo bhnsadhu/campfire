@@ -40,7 +40,7 @@ import { tokensOf } from './usage.js';
  * @property {string} connectionId
  * @property {string} provider
  * @property {Billing} billing
- * @property {'ok'|'failed'|'quota'} outcome
+ * @property {'ok'|'failed'|'quota'|'cancelled'} outcome
  * @property {Usage} usage
  * @property {string} [resetsAt] when a quota error says the limit resets
  */

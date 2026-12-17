@@ -95,8 +95,10 @@ export function routeStep({ step, connections, availability, budgets, exclude = 
       return;
     }
     const { eligible, reasons } = eligibility(c, a, b, step.role);
-    // A fallback never reaches for money.
-    if (eligible && pinned && c.id !== pinned.id && (c.billing === 'api-key' || c.billing === 'unknown')) {
+    // A fallback never reaches for money: not when a pinned agent is out, and
+    // not when an auto step moves on after a quota error.
+    const isFallback = (pinned && c.id !== pinned.id) || exclude.size > 0;
+    if (eligible && isFallback && (c.billing === 'api-key' || c.billing === 'unknown')) {
       candidates.push({ id: c.id, eligible: false, score: 0, reasons: ['fallback only uses free or subscription accounts'] });
       return;
     }

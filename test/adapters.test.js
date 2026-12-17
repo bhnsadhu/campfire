@@ -10,6 +10,7 @@ import * as codex from '../src/adapters/codex.js';
 import * as gemini from '../src/adapters/gemini.js';
 import * as cursor from '../src/adapters/cursor.js';
 import { runRelay } from '../src/core/relay.js';
+import { processError } from '../src/adapters/common.js';
 
 const BIN = fileURLToPath(new URL('./fixtures/bin/', import.meta.url));
 
@@ -105,7 +106,8 @@ test('claude: run parses tokens from modelUsage, cost as an estimate', async () 
     assert.match(r.usage.notes.join(' '), /not your bill/);
     assert.match(r.warnings.join(' '), /denied/);
     const call = (await s.calls()).find((c) => c.argv.includes('-p'));
-    assert.deepEqual(call.argv.slice(0, 4), ['-p', '# Campfire relay: step 1 of 1 (plan)\n\nDo it', '--output-format', 'json']);
+    assert.deepEqual(call.argv.slice(0, 3), ['-p', '--output-format', 'json']);
+    assert.ok(!call.argv.some((a) => a.includes('Campfire relay')), 'prompt goes over stdin, not the command line');
     assert.ok(call.argv.includes('--max-budget-usd'));
     assert.ok(call.argv.includes('--disallowedTools'));
   } finally {
@@ -323,4 +325,23 @@ test('an unconfirmed Gemini connection is skipped with a clear reason', async ()
   } finally {
     await s.cleanup();
   }
+});
+
+test('claude: hitting the turn limit is a plain failure, even when the answer mentions limits', async () => {
+  const s = await setup({ FAKE_MODE: 'max-turns' });
+  try {
+    const r = await s.adapters['claude-code'].run(req(conn('claude-code')));
+    assert.equal(r.ok, false);
+    assert.equal(r.error?.kind, 'failed');
+    assert.match(r.error?.message ?? '', /turn limit/);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('quota and sign-in errors come from the CLI, never from the model output', () => {
+  const p = { code: 1, stdout: JSON.stringify({ type: 'item', text: 'We hit a rate limit here; please log in to the admin page first.' }), stderr: '', timedOut: false, cancelled: false, truncated: false, spawnError: null };
+  assert.equal(processError(p, 'Codex', '').kind, 'failed');
+  assert.equal(processError({ ...p, stderr: 'Error: rate limit exceeded, try again later' }, 'Codex', '').kind, 'quota');
+  assert.equal(processError(p, 'Codex', 'usage limit reached').kind, 'quota');
 });

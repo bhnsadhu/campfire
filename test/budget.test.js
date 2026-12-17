@@ -135,3 +135,24 @@ test('fallback never picks a paid account even when paid usage is on', () => {
   const route = routeStep({ step: { agent: 'p', role: 'build', fallback: 'free' }, connections: [pinned, paid], availability: avail, budgets });
   assert.equal(route.connection, null);
 });
+
+test('an auto step that moves on after a quota error never picks a paid account', () => {
+  const tried = conn({ id: 'tried' });
+  const paid = conn({ id: 'paid', billing: 'api-key', allowPaid: true });
+  const sub = conn({ id: 'sub', billing: 'subscription' });
+  const avail = {
+    tried: availability({ installed: true, signedIn: 'yes', detectedBilling: 'free' }),
+    paid: availability({ installed: true, signedIn: 'yes', detectedBilling: 'api-key' }),
+    sub: availability({ installed: true, signedIn: 'yes', detectedBilling: 'subscription' }),
+  };
+  const budgets = { tried: evaluateBudget(tried, [], NOW), paid: evaluateBudget(paid, [], NOW), sub: evaluateBudget(sub, [], NOW) };
+  const step = { agent: 'auto', role: 'build', fallback: /** @type {const} */ ('free') };
+  // First try: paid use was allowed for this account, so it may be picked.
+  assert.equal(routeStep({ step, connections: [paid], availability: avail, budgets }).connection?.id, 'paid');
+  // After a quota error it is a fallback, and fallbacks stay on free or plan accounts.
+  const retry = routeStep({ step, connections: [tried, paid, sub], availability: avail, budgets, exclude: new Set(['tried']) });
+  assert.equal(retry.connection?.id, 'sub');
+  const none = routeStep({ step, connections: [tried, paid], availability: avail, budgets, exclude: new Set(['tried']) });
+  assert.equal(none.connection, null);
+  assert.match(none.summary, /fallback only uses free or subscription/);
+});

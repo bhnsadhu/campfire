@@ -46,15 +46,20 @@ test/           node:test suites; fake CLIs in test/fixtures/bin
 
 1. **Route.** For each step the router keeps only agents that are enabled, installed, signed in, allowed to take the role, within your limits, and billed the way you allowed. It prefers free, then subscription, then pay-as-you-go (only if you turned that on for that connection), then the most headroom. The reason is saved with the step.
 2. **Scope the context.** The step gets the previous step's handoff, then the memory entries visible to that agent (filtered by tags), then the skill index, within a character budget. Anything that looks like a credential is redacted. The packet's manifest records what was included and what was held back, and why.
-3. **Run.** The adapter starts the agent's CLI with no shell, a timeout, cancellation, and an environment with paid-route variables removed (for example `ANTHROPIC_API_KEY` for Claude Code, `OPENAI_API_KEY` for Codex) unless the connection is pay-as-you-go with paid use allowed. Read-only steps run in the CLI's read-only mode; build and fix steps may edit files.
-4. **Measure.** Usage is whatever the CLI reports. Values it doesn't report stay unknown, and totals say "at least" when any part is unknown. List-price estimates are labelled as estimates; subscription and free use are billed to your plan, not shown as money spent.
+3. **Run.** The adapter starts the agent's CLI with no shell, the prompt on stdin, a timeout, cancellation, and an environment with paid-route variables removed (for example `ANTHROPIC_API_KEY` for Claude Code, `OPENAI_API_KEY` for Codex) unless the connection is pay-as-you-go with paid use allowed. Read-only steps run in the CLI's read-only mode; build and fix steps may edit files. On macOS and Linux each agent runs in its own process group, so a timeout or cancel also stops anything it started, and a background process that keeps the output open can't hold the step past the agent's exit.
+4. **Measure.** Usage is whatever the CLI reports, for every attempt: one that hit a limit or was cancelled still counts toward your budgets and the run's totals. Values it doesn't report stay unknown, and totals say "at least" when any part is unknown. List-price estimates are labelled as estimates; subscription and free use are billed to your plan, not shown as money spent.
 5. **Hand off.** Each agent ends with a `## Handoff` section. After an edit step campfire appends the real `git status` and diff, so the next agent sees what actually changed, not only what the last one said it changed.
-6. **Out of usage.** If an agent reports a usage limit, it's paused until its reset time (or an hour) and an automatic step passes to the next eligible free agent, visibly. A step pinned to one agent stops instead.
+6. **Out of usage.** If an agent reports a usage limit, it's paused until its reset time (or an hour) and an automatic step passes to the next eligible free or subscription agent, visibly. A fallback never moves to a pay-as-you-go account, even one you allowed for normal routing. A step pinned to one agent stops instead.
+7. **Context limit.** When the packet would be too large, memory and skills are held back first. A handoff that alone is too big is trimmed from the end, with a note saying how much was cut.
 
 ## Two other ways in
 
 - **`campfire ui`** starts a dashboard server on `127.0.0.1` only. It checks the `Host` header, needs the session token from the link printed in the terminal (exchanged for a `SameSite=Strict`, `HttpOnly` cookie), refuses cross-site changes and sends no CORS headers. It runs one relay at a time and streams progress with server-sent events.
 - **`campfire mcp`** serves campfire's tools to Claude Code, Codex and other MCP clients. See [mcp.md](mcp.md).
+
+## Platforms
+
+macOS and Linux with Node 22 or later are tested in CI. Windows is experimental and untested: there is no process-group cleanup, and an agent installed by npm as a `.cmd` launcher is run by starting Node on the script the launcher points to, since campfire never runs agents through a shell.
 
 ## The website
 

@@ -10,7 +10,10 @@ if (argv[0] === 'auth' && argv[1] === 'status') {
   process.exit(JSON.parse(auth).loggedIn ? 0 : 1);
 }
 if (!argv.includes('-p')) { console.error('interactive mode not supported in fake'); process.exit(2); }
-const prompt = argv[argv.indexOf('-p') + 1] ?? '';
+// Like the real CLI: with no prompt argument, -p reads the prompt from stdin.
+let prompt = '';
+for await (const chunk of process.stdin) prompt += chunk;
+if (!prompt.startsWith('# Campfire relay')) { console.error('Error: Input must be provided either through stdin or as a prompt argument when using --print'); process.exit(1); }
 const base = { type: 'result', duration_ms: 4200, duration_api_ms: 3900, num_turns: 3, session_id: 'sess-123', permission_denials: [] };
 if (mode === 'quota') {
   console.log(JSON.stringify({ ...base, subtype: 'error_during_execution', is_error: true, result: 'Claude usage limit reached. Your limit will reset at 3pm.', total_cost_usd: 0 }));
@@ -21,6 +24,11 @@ if (mode === 'budget') {
   process.exit(1);
 }
 if (mode === 'garbage') { console.log('not json at all'); process.exit(1); }
+if (mode === 'max-turns') {
+  // The model's last words mention limits; that must not read as a quota error.
+  console.log(JSON.stringify({ ...base, subtype: 'error_max_turns', is_error: true, result: 'Still checking the rate limit middleware and the usage limit config.', total_cost_usd: 0.02 }));
+  process.exit(1);
+}
 const role = /\((\w+)\)/.exec(prompt)?.[1] ?? 'build';
 console.log(JSON.stringify({
   ...base,

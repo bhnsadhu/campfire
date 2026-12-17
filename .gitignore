@@ -1,0 +1,23 @@
+# dependencies and builds
+node_modules/
+dist/
+coverage/
+
+# campfire's own local state when dogfooding in this repo
+.campfire/runs/
+.campfire/local/
+
+# secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+auth.json
+
+# OS / editor
+.DS_Store
+*.log
+.vercel
+.claude/settings.local.json

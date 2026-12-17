@@ -1,0 +1,41 @@
+{
+  "name": "campfire",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A local hub where your AI coding agents share memory and skills, hand work to each other, and spend your credits honestly.",
+  "type": "module",
+  "bin": {
+    "campfire": "./src/cli.js"
+  },
+  "exports": {
+    ".": "./src/core/index.js"
+  },
+  "files": [
+    "src",
+    "ui"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "demo": "node src/cli.js demo",
+    "ui": "node src/cli.js ui"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bhnsadhu/campfire.git"
+  },
+  "keywords": [
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "cursor",
+    "multi-agent",
+    "handoff",
+    "memory",
+    "skills",
+    "local-first"
+  ]
+}

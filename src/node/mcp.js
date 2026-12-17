@@ -13,7 +13,7 @@ import { findProjectRoot, openProject } from './store.js';
 import { usageSummary, renderUsage } from '../core/report.js';
 import { visibleTo } from '../core/context.js';
 import { formatMeasured, formatTotal } from '../core/measure.js';
-import { billingLabel } from '../core/usage.js';
+import { billingLabel, coveredByPlan } from '../core/usage.js';
 
 /** @typedef {import('./app.js').App} App */
 
@@ -308,7 +308,7 @@ export function createMcpHandler({ app, env = process.env, notify = () => {}, ve
     }
     const u = step.usage;
     const usage = u
-      ? `${formatMeasured(u.inputTokens, 'tokens')} in, ${formatMeasured(u.outputTokens, 'tokens')} out, billed ${u.billedUsd.known ? formatMeasured(u.billedUsd, 'usd') : 'to their plan'}`
+      ? `${formatMeasured(u.inputTokens, 'tokens')} in, ${formatMeasured(u.outputTokens, 'tokens')} out, billed ${coveredByPlan(u.billedUsd) ? 'to their plan' : formatMeasured(u.billedUsd, 'usd')}`
       : 'usage unknown';
     const totals = run.totals ? ` Total so far ${formatTotal(run.totals.costUsd, 'usd')} at list price.` : '';
     return clip(`${step.connectionId} answered (${step.routing}):\n\n${step.output.trim()}\n\n---\ncampfire: ${usage}.${totals} Saved as run ${run.id}.`);

@@ -12,8 +12,8 @@ import { childEnvFor, resolveBinary, firstVersion, notInstalled, processError, f
 /**
  * OpenAI Codex CLI via `codex exec --json -` (prompt on stdin, JSON Lines events out).
  * Checked against the official docs (learn.chatgpt.com) and the openai/codex source
- * (codex-rs/exec/src/cli.rs, exec_events.rs, cli/src/login.rs) on 2026-12-17.
- * Not yet run against a live install.
+ * (codex-rs/exec/src/cli.rs, exec_events.rs, cli/src/login.rs) on 2026-12-17, then
+ * run live with Codex CLI 0.178.0 signed in with ChatGPT the same day.
  * - `-` reads the prompt from stdin (keeps it out of the process list)
  * - --sandbox read-only | workspace-write, --cd <dir>, --model <name>
  * - turn.completed usage {input_tokens, cached_input_tokens, cache_write_input_tokens,
@@ -111,7 +111,8 @@ export function createCodex(deps = {}) {
       const v = await run(bin.path, ['--version'], { env, timeoutMs: 15_000 });
       const s = await run(bin.path, ['login', 'status'], { env, timeoutMs: 15_000 });
       const status = parseLoginStatus(`${s.stdout}\n${s.stderr}`, s.code, connection.billing);
-      const notes = ['Codex adapter is checked against the openai/codex source but not yet run against a live install'];
+      /** @type {string[]} */
+      const notes = [];
       if (removed.length) notes.push(`campfire removes ${removed.join(', ')} from Codex's environment so it can't bill the API`);
       if (status.how) notes.push(`signed in with ${status.how}`);
       return availability({

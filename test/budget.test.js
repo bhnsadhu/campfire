@@ -156,3 +156,43 @@ test('an auto step that moves on after a quota error never picks a paid account'
   assert.equal(none.connection, null);
   assert.match(none.summary, /fallback only uses free or subscription/);
 });
+
+test('a review goes to a different agent than the one that built, within the same billing tier', () => {
+  const a = conn({ id: 'a', billing: 'subscription' });
+  const b = conn({ id: 'b', billing: 'subscription' });
+  const ok = availability({ installed: true, signedIn: 'yes', detectedBilling: 'subscription' });
+  const input = { connections: [a, b], availability: { a: ok, b: ok }, budgets: { a: evaluateBudget(a, [], NOW), b: evaluateBudget(b, [], NOW) } };
+  const step = (role) => ({ agent: 'auto', role, fallback: /** @type {const} */ ('free') });
+
+  // Equal agents share the run: plan on a, build on b, review back on a.
+  assert.equal(routeStep({ ...input, step: step('plan') }).connection?.id, 'a');
+  const afterPlan = [{ connectionId: 'a', role: 'plan', edited: false }];
+  assert.equal(routeStep({ ...input, step: step('build'), history: afterPlan }).connection?.id, 'b');
+  const afterBuild = [...afterPlan, { connectionId: 'b', role: 'build', edited: true }];
+  const review = routeStep({ ...input, step: step('review'), history: afterBuild });
+  assert.equal(review.connection?.id, 'a');
+  assert.match(review.summary, /second opinion on b's change/);
+
+  // Even if a did both earlier steps, the builder is still the last pick for review.
+  const aDidAll = [{ connectionId: 'a', role: 'plan', edited: false }, { connectionId: 'a', role: 'build', edited: true }];
+  assert.equal(routeStep({ ...input, step: step('review'), history: aDidAll }).connection?.id, 'b');
+});
+
+test('a second opinion never costs a higher billing tier', () => {
+  const free = conn({ id: 'free' });
+  const sub = conn({ id: 'sub', billing: 'subscription' });
+  const avail = {
+    free: availability({ installed: true, signedIn: 'yes', detectedBilling: 'free' }),
+    sub: availability({ installed: true, signedIn: 'yes', detectedBilling: 'subscription' }),
+  };
+  const budgets = { free: evaluateBudget(free, [], NOW), sub: evaluateBudget(sub, [], NOW) };
+  const route = routeStep({
+    step: { agent: 'auto', role: 'review', fallback: 'free' },
+    connections: [sub, free],
+    availability: avail,
+    budgets,
+    history: [{ connectionId: 'free', role: 'build', edited: true }],
+  });
+  assert.equal(route.connection?.id, 'free');
+  assert.match(route.summary, /reviewing its own change/);
+});

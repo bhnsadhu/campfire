@@ -20,14 +20,14 @@ Campfire only uses each vendor's official CLI, the way the vendor documents for 
 | Usage | Tokens per model (`modelUsage`) and `total_cost_usd`, which is a client-side estimate at list price. On a subscription, campfire shows it as an estimate and the billed amount as your plan, not as money spent. |
 | Free tier | None listed. Plans: Pro, Max, Ultra, Team, Enterprise, or Console API keys. |
 | Paid-route guard | In `-p` mode Claude Code uses `ANTHROPIC_API_KEY` whenever it's set. Campfire removes it (and `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`) unless the connection is pay-as-you-go with paid use allowed. |
-| Caps | `--max-budget-usd` is passed when you set a per-step budget. |
+| Caps | `--max-budget-usd` is passed when you set a per-step budget. It is measured at list price, so on a plan it caps usage, not money. A step re-sends Claude Code's whole setup (your CLAUDE.md, hooks, skills, MCP tools) on every turn, so even a small step can use tens of thousands of tokens. |
 | Policy | Anthropic's terms say developers must not collect, store or intermediate Claude.ai credentials. Campfire runs your own unmodified `claude` binary, signed in by you, and never touches its credentials. |
 | Errors | A usage limit or sign-in problem is read from the CLI's error text, never from the model's answer. Running out of turns (`error_max_turns`) is a plain failure. |
-| Tested with | Claude Code 2.1.185 (`--version`, `auth status`, and `-p` with empty stdin, which errors before any model call). No model call has been made by the test suite. |
+| Tested with | Claude Code 2.1.185 on a Pro plan, 2026-12-17: `connect`, `doctor`, and a live plan → build → review relay with Codex (plan and review steps). Detected billing: subscription. A small plan step used about 47,000 input tokens. The test suite itself never calls a model. |
 
 Sources: [headless](https://code.claude.com/docs/en/headless), [CLI reference](https://code.claude.com/docs/en/cli-reference), [authentication](https://code.claude.com/docs/en/authentication), [costs](https://code.claude.com/docs/en/costs), [legal and compliance](https://code.claude.com/docs/en/legal-and-compliance).
 
-## Codex CLI (OpenAI): source-checked
+## Codex CLI (OpenAI): tested locally
 
 | | |
 | --- | --- |
@@ -37,11 +37,10 @@ Sources: [headless](https://code.claude.com/docs/en/headless), [CLI reference](h
 | Usage | `turn.completed` events: `input_tokens` (includes cached), `cached_input_tokens`, `output_tokens` (includes reasoning). No cost field, so cost is unknown. |
 | Free tier | Codex's pricing page lists a Free plan for "quick coding tasks", with no published allowance. |
 | Paid-route guard | `OPENAI_API_KEY` and `CODEX_API_KEY` are removed unless paid use is allowed. |
-| Note | Codex refuses to run outside a git repository or trusted folder; campfire turns that error into a hint. |
+| Note | Codex refuses to run outside a git repository or trusted folder; campfire turns that error into a hint. Codex follows your own `~/.codex/AGENTS.md`, so if that file tells it to commit, it commits; campfire's handoff diff covers commits made during the step. |
+| Tested with | Codex CLI 0.178.0 signed in with ChatGPT, 2026-12-17: `connect`, `doctor`, a live relay build step (edited files, ran tests, committed), and a read-only `exec --json` call. Events seen: `thread.started`, `turn.started`, `item.completed` (`agent_message` with `text`), `turn.completed` with `input_tokens`, `cached_input_tokens`, `cache_write_input_tokens`, `output_tokens`, `reasoning_output_tokens`. |
 
 Sources: [non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode), [auth](https://learn.chatgpt.com/codex/auth), [pricing](https://learn.chatgpt.com/codex/pricing), [exec CLI source](https://github.com/openai/codex/blob/main/codex-rs/exec/src/cli.rs), [login source](https://github.com/openai/codex/blob/main/codex-rs/cli/src/login.rs).
-
-**Not yet verified:** a run against the real `codex` binary.
 
 ## Gemini CLI (Google): docs only
 

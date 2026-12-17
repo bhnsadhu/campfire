@@ -4,7 +4,7 @@ import { makeHandoff } from './handoff.js';
 import { composePrompt } from './prompt.js';
 import { evaluateBudget } from './budget.js';
 import { routeStep } from './router.js';
-import { emptyUsage, totalUsage } from './usage.js';
+import { emptyUsage, totalUsage, billedSummary, COVERED_BY_PLAN } from './usage.js';
 import { known, unknown } from './measure.js';
 import { availability as makeAvailability } from './adapter.js';
 
@@ -133,7 +133,7 @@ export function settleBilled(usage, c) {
   if (c.billing === 'subscription') {
     return {
       ...usage,
-      billedUsd: unknown('covered by your plan; any extra usage beyond it is billed by the provider and campfire cannot see that bill'),
+      billedUsd: unknown(COVERED_BY_PLAN),
     };
   }
   if (c.billing === 'api-key' && usage.costUsd.known) return { ...usage, billedUsd: usage.costUsd };
@@ -163,7 +163,9 @@ function cap(text) {
  * @param {(e: RelayEvent) => void} [input.onEvent]
  * @param {() => number} [input.now]
  * @param {() => string} [input.newId]
- * @param {(info: { step: Step, record: StepRecord }) => Promise<string | null>} [input.enrichHandoff]
+ * @param {() => Promise<string | null>} [input.beforeEdit]
+ *   called before an edit step; what it returns comes back as `base` in enrichHandoff
+ * @param {(info: { step: Step, record: StepRecord, base: string | null }) => Promise<string | null>} [input.enrichHandoff]
  *   called after a successful edit step; its text is appended to the handoff
  * @returns {Promise<RunRecord>}
  */
@@ -237,6 +239,8 @@ export async function runRelay(input) {
   /** @type {Handoff | null} */
   let handoff = null;
   let stop = /** @type {RunRecord['status'] | null} */ (null);
+  /** @type {import('./router.js').PastStep[]} */
+  const history = [];
 
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
@@ -254,6 +258,11 @@ export async function runRelay(input) {
     /** @type {Set<string>} */
     const tried = new Set();
     let done = false;
+    // Where the project stood before this edit step, so the handoff can show what the
+    // agent changed even if it committed its own work.
+    /** @type {string | null} */
+    let base = null;
+    if (!dryRun && step.permissions === 'edit' && input.beforeEdit) base = await input.beforeEdit().catch(() => null);
     while (!done) {
       const entries = await ledger.entries();
       /** @type {Record<string, Availability>} */
@@ -265,7 +274,7 @@ export async function runRelay(input) {
         avail[c.id] = await availabilityOf(c);
         budgets[c.id] = evaluateBudget(c, entries, now());
       }
-      const route = routeStep({ step, connections, availability: avail, budgets, exclude: tried });
+      const route = routeStep({ step, connections, availability: avail, budgets, exclude: tried, history });
       rec.routing = rec.attempts.length ? `${rec.routing} → ${route.summary}` : route.summary;
       if (!route.connection) {
         rec.status = 'blocked';
@@ -362,7 +371,7 @@ export async function runRelay(input) {
         if (step.permissions === 'edit' && input.enrichHandoff) {
           // Agents describe their changes; campfire also attaches what actually changed.
           try {
-            const extra = await input.enrichHandoff({ step, record: rec });
+            const extra = await input.enrichHandoff({ step, record: rec, base });
             if (extra) handoff = { ...handoff, summary: `${handoff.summary}\n\n### What changed (checked by campfire)\n\n${extra}` };
           } catch {
             rec.warnings.push('could not read the working tree changes for the handoff');
@@ -383,6 +392,9 @@ export async function runRelay(input) {
         done = true;
       }
     }
+    if (rec.connectionId && (rec.status === 'ok' || rec.status === 'planned')) {
+      history.push({ connectionId: rec.connectionId, role: step.role, edited: step.permissions === 'edit' });
+    }
   }
 
   run.status = stop ?? (dryRun ? 'planned' : 'completed');
@@ -402,6 +414,14 @@ export function stepUsages(s) {
   const each = s.attempts.flatMap((a) => (a.usage ? [a.usage] : []));
   if (each.length === s.attempts.length && each.length > 0) return each;
   return s.usage ? [s.usage] : [];
+}
+
+/**
+ * Money billed across a run, with plan-covered attempts counted apart.
+ * @param {RunRecord} run
+ */
+export function runBilled(run) {
+  return billedSummary(run.steps.flatMap(stepUsages));
 }
 
 /**

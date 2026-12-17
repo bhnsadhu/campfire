@@ -148,6 +148,19 @@ function num(v) {
 }
 
 /**
+ * Claude Code stopped at --max-budget-usd. Say what the cap was, what it had used
+ * and what to do, since on a plan the cap measures list price, not a bill.
+ * @param {RunRequest} req
+ * @param {import('../core/usage.js').Usage} usage
+ */
+export function budgetMessage(req, usage) {
+  const cap = req.maxBudgetUsd ? `$${req.maxBudgetUsd.toFixed(2)}` : 'its';
+  const used = usage.costUsd.known ? ` after about $${usage.costUsd.value.toFixed(2)} at list price` : '';
+  const plan = req.connection.billing === 'subscription' || req.connection.billing === 'free' ? ' On a plan this is usage, not a bill.' : '';
+  return `Claude Code stopped at this step's ${cap} cap (--max-budget-usd)${used}.${plan} Raise the cap or leave it off.`;
+}
+
+/**
  * @param {AdapterDeps} [deps]
  * @returns {Adapter}
  */
@@ -197,7 +210,7 @@ export function createClaudeCode(deps = {}) {
         return { ok: true, text: parsed.text, usage, error: null, sessionId: parsed.sessionId, warnings };
       }
       if (parsed.subtype === 'error_max_budget_usd') {
-        return { ok: false, text: parsed.text, usage, error: { kind: 'failed', message: "stopped at this step's --max-budget-usd cap" }, sessionId: parsed.sessionId, warnings };
+        return { ok: false, text: parsed.text, usage, error: { kind: 'failed', message: budgetMessage(req, usage) }, sessionId: parsed.sessionId, warnings };
       }
       if (parsed.subtype === 'error_max_turns') {
         return { ok: false, text: parsed.text, usage, error: { kind: 'failed', message: 'Claude Code hit its turn limit before finishing' }, sessionId: parsed.sessionId, warnings };

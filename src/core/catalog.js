@@ -59,7 +59,7 @@ export const PROVIDERS = [
     },
     usageReporting: '`codex exec --json` emits turn.completed events with input, cached and output token counts. No cost field.',
     billingCheck: '`codex login status` says "Logged in using ChatGPT" or "API key configured". OPENAI_API_KEY and CODEX_API_KEY are removed from its environment unless paid usage is on.',
-    adapter: 'source-checked',
+    adapter: 'tested-locally',
     sources: [
       'https://learn.chatgpt.com/docs/non-interactive-mode',
       'https://learn.chatgpt.com/codex/auth',

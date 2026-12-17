@@ -66,3 +66,15 @@ test('reset times are read only when they carry a time zone', () => {
   assert.equal(parseResetsAt('resets at 2026-12-17T10:00:00Z'), '2026-12-17T10:00:00.000Z');
   assert.equal(parseResetsAt('resets at 2026-12-17T10:00:00'), undefined);
 });
+
+test('plan-covered billing is its own state, not an unknown', async () => {
+  const { billedSummary, formatBilled, COVERED_BY_PLAN, makeUsage } = await import('../src/core/usage.js');
+  const { known, unknown } = await import('../src/core/measure.js');
+  const onPlan = makeUsage({ billedUsd: unknown(COVERED_BY_PLAN) });
+  const paid = makeUsage({ billedUsd: known(0.25, 'reported') });
+  const silent = makeUsage({}, 'not reported');
+  assert.equal(formatBilled(billedSummary([onPlan, onPlan])), 'plan');
+  assert.equal(formatBilled(billedSummary([onPlan, paid])), '$0.25 + plan');
+  assert.equal(formatBilled(billedSummary([paid])), '$0.25');
+  assert.match(formatBilled(billedSummary([onPlan, silent])), /unknown \+ plan/);
+});

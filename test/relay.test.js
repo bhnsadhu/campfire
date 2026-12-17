@@ -191,3 +191,35 @@ test('usage from an attempt that hit a quota still counts in the run totals', as
   assert.equal(run.totals?.inputTokens.value, 700 + (second.usage?.inputTokens.value ?? 0));
   assert.equal(run.totals?.inputTokens.complete, true);
 });
+
+test('two equal plan agents share the default relay, and the report says "plan" for billing', async () => {
+  const plan = (id) => ({ id, provider: 'mock', label: id, billing: /** @type {const} */ ('subscription'), limits: [], allowPaid: false, enabled: true, roles: [], options: { usage: 'full' } });
+  const run = await runRelay({ ...base(), steps: DEFAULT_RELAY, connections: [plan('claude'), plan('codex')], ledger: memLedger() });
+  assert.equal(run.status, 'completed');
+  assert.deepEqual(run.steps.map((s) => s.connectionId), ['claude', 'codex', 'claude']);
+  assert.match(run.steps[2].routing, /second opinion on codex's change/);
+  const report = renderRun(run);
+  assert.match(report, /total.*\bplan\b/);
+  assert.doesNotMatch(report, /value\(s\) were not reported/);
+});
+
+test('an edit step gets the commit it started from, for the handoff diff', async () => {
+  /** @type {(string | null)[]} */
+  const bases = [];
+  let calls = 0;
+  const run = await runRelay({
+    ...base(),
+    steps: DEFAULT_RELAY,
+    connections: demoCrew(),
+    ledger: memLedger(),
+    beforeEdit: async () => `base-${++calls}`,
+    enrichHandoff: async ({ base: b }) => {
+      bases.push(b);
+      return 'changed files here';
+    },
+  });
+  assert.equal(run.status, 'completed');
+  // Only the build step edits, so only it is snapshotted and enriched.
+  assert.deepEqual(bases, ['base-1']);
+  assert.match(run.steps[1].handoff?.summary ?? '', /What changed \(checked by campfire\)[\s\S]*changed files here/);
+});

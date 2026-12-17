@@ -119,10 +119,10 @@ test('claude: usage limit, budget cap and garbage output are classified', async 
   for (const [mode, kind] of [['quota', 'quota'], ['budget', 'failed'], ['garbage', 'failed']]) {
     const s = await setup({ FAKE_MODE: mode });
     try {
-      const r = await s.adapters['claude-code'].run(req(conn('claude-code')));
+      const r = await s.adapters['claude-code'].run(req(conn('claude-code'), mode === 'budget' ? { maxBudgetUsd: 0.5 } : {}));
       assert.equal(r.ok, false, mode);
       assert.equal(r.error?.kind, kind, mode);
-      if (mode === 'budget') assert.match(r.error?.message ?? '', /max-budget-usd/);
+      if (mode === 'budget') assert.match(r.error?.message ?? '', /stopped at this step's \$0\.50 cap \(--max-budget-usd\) after about \$0\.21 at list price\. On a plan this is usage, not a bill\. Raise the cap/);
     } finally {
       await s.cleanup();
     }

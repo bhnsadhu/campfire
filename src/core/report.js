@@ -1,8 +1,8 @@
 // @ts-check
 import { formatMeasured, formatTotal } from './measure.js';
-import { billingLabel } from './usage.js';
+import { billingLabel, totalUsage, billedSummary, formatBilled, coveredByPlan } from './usage.js';
 import { evaluateBudget, formatLimit } from './budget.js';
-import { totalUsage } from './usage.js';
+import { runBilled } from './relay.js';
 
 /** @typedef {import('./relay.js').RunRecord} RunRecord */
 /** @typedef {import('./budget.js').Connection} Connection */
@@ -49,7 +49,7 @@ export function renderRun(run) {
       u ? formatMeasured(u.inputTokens, 'tokens') : '-',
       u ? formatMeasured(u.outputTokens, 'tokens') : '-',
       u ? formatMeasured(u.costUsd, 'usd') : '-',
-      u ? formatMeasured(u.billedUsd, 'usd') : '-',
+      u ? (coveredByPlan(u.billedUsd) ? 'plan' : formatMeasured(u.billedUsd, 'usd')) : '-',
       u ? formatMeasured(u.durationMs, 'ms') : '-',
     ]);
   }
@@ -62,7 +62,7 @@ export function renderRun(run) {
       formatTotal(t.inputTokens, 'tokens'),
       formatTotal(t.outputTokens, 'tokens'),
       formatTotal(t.costUsd, 'usd'),
-      formatTotal(t.billedUsd, 'usd'),
+      formatBilled(runBilled(run)),
       formatTotal(t.durationMs, 'ms'),
     ]);
   }
@@ -85,7 +85,7 @@ export function renderRun(run) {
   }
 
   const notes = new Set(run.steps.flatMap((s) => s.usage?.notes ?? []));
-  const unknownParts = run.totals ? Object.values(run.totals).reduce((n, t) => n + t.unknownCount, 0) : 0;
+  const unknownParts = run.totals ? unreportedCount(run.totals, runBilled(run).plan) : 0;
   if (unknownParts > 0 || notes.size > 0) lines.push('');
   if (unknownParts > 0) {
     lines.push(`${unknownParts} value(s) were not reported by an agent. They show as "unknown", and totals that include them are lower bounds (≥).`);
@@ -93,6 +93,16 @@ export function renderRun(run) {
   for (const n of notes) lines.push(`· ${n}`);
   lines.push('· "cost (list)" is what the agent says the tokens cost at list price; "~" marks a client-side estimate.');
   return lines.join('\n');
+}
+
+/**
+ * Values no agent reported. A plan-covered bill is a known state, not a gap, so
+ * it is left out of the count.
+ * @param {Record<string, import('./measure.js').Total>} totals
+ * @param {number} planCovered
+ */
+export function unreportedCount(totals, planCovered) {
+  return Object.values(totals).reduce((n, t) => n + t.unknownCount, 0) - planCovered;
 }
 
 /**
@@ -106,9 +116,10 @@ export function usageSummary(connections, ledger, now, windowHours = 24) {
   const since = now - windowHours * 3600_000;
   return connections.map((c) => {
     const entries = ledger.filter((e) => e.connectionId === c.id && Date.parse(e.ts) >= since);
-    const totals = totalUsage(entries.map((e) => e.usage));
+    const usages = entries.map((e) => e.usage);
+    const totals = totalUsage(usages);
     const budget = evaluateBudget(c, ledger, now);
-    return { connection: c, runs: entries.length, totals, budget };
+    return { connection: c, runs: entries.length, totals, billed: billedSummary(usages), budget };
   });
 }
 
@@ -120,7 +131,7 @@ export function renderUsage(summary, windowHours = 24) {
   if (summary.length === 0) return 'No agents connected yet. Try `campfire connect --help`.';
   /** @type {string[][]} */
   const rows = [['agent', 'billing', `runs ${windowHours}h`, 'tokens', 'cost (list)', 'billed', 'limits', 'status']];
-  for (const { connection: c, runs, totals, budget } of summary) {
+  for (const { connection: c, runs, totals, billed, budget } of summary) {
     const tokensIn = totals.inputTokens;
     const tokensOut = totals.outputTokens;
     const tokens =
@@ -133,7 +144,7 @@ export function renderUsage(summary, windowHours = 24) {
       String(runs),
       runs === 0 ? '0' : tokens,
       runs === 0 ? '$0' : formatTotal(totals.costUsd, 'usd'),
-      runs === 0 ? '$0' : formatTotal(totals.billedUsd, 'usd'),
+      runs === 0 ? '$0' : formatBilled(billed),
       c.limits.length ? c.limits.map(formatLimit).join(' ') : '-',
       budget.state === 'ok' ? 'ready' : budget.state === 'unknown' ? 'ready (usage partly unknown)' : `blocked: ${budget.reasons[0]}`,
     ]);

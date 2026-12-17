@@ -14,12 +14,12 @@ import { PAID_ENV as CODEX_PAID } from './adapters/codex.js';
 import { PAID_ENV as GEMINI_PAID } from './adapters/gemini.js';
 import { PAID_ENV as CURSOR_PAID } from './adapters/cursor.js';
 import { formatLimit } from './core/budget.js';
-import { renderRun, renderUsage, usageSummary } from './core/report.js';
+import { renderRun, renderUsage, usageSummary, unreportedCount } from './core/report.js';
 import { formatMeasured, formatTotal } from './core/measure.js';
-import { billingLabel } from './core/usage.js';
+import { billingLabel, coveredByPlan, formatBilled } from './core/usage.js';
 import { providerFacts, suggest } from './core/catalog.js';
 import { demoCrew } from './core/mock-adapter.js';
-import { DEFAULT_RELAY } from './core/relay.js';
+import { DEFAULT_RELAY, runBilled } from './core/relay.js';
 import { parseFrontmatter } from './core/frontmatter.js';
 
 /** @typedef {import('./core/budget.js').Connection} Connection */
@@ -460,7 +460,7 @@ function relayPrinter(o) {
           `${formatMeasured(u.inputTokens, 'tokens')} in`,
           `${formatMeasured(u.outputTokens, 'tokens')} out`,
           `${formatMeasured(u.costUsd, 'usd')} list`,
-          `billed ${u.billedUsd.known ? formatMeasured(u.billedUsd, 'usd') : 'plan'}`,
+          `billed ${coveredByPlan(u.billedUsd) ? 'plan' : formatMeasured(u.billedUsd, 'usd')}`,
         ]
       : [];
     out(`${head} ${c.green('✓')} ${c.dim(bits.join(' · '))}`);
@@ -534,8 +534,9 @@ function renderRunSummary(r) {
   lines.push(`${mark} ${c.bold(r.status)}  ${c.dim(r.id)}`);
   if (t && r.status !== 'planned') {
     const tokens = formatTotal({ ...t.inputTokens, value: t.inputTokens.value + t.outputTokens.value, complete: t.inputTokens.complete && t.outputTokens.complete }, 'tokens');
-    lines.push(`  ${tokens} tokens · ${formatTotal(t.costUsd, 'usd')} at list price · billed ${formatTotal(t.billedUsd, 'usd')}`);
-    const unknownCount = Object.values(t).reduce((n, x) => n + x.unknownCount, 0);
+    const billed = runBilled(r);
+    lines.push(`  ${tokens} tokens · ${formatTotal(t.costUsd, 'usd')} at list price · billed ${formatBilled(billed)}`);
+    const unknownCount = unreportedCount(t, billed.plan);
     if (unknownCount) lines.push(c.dim(`  ${unknownCount} value(s) weren't reported by an agent, so totals marked ≥ are lower bounds.`));
   }
   if (r.status === 'planned') lines.push(c.dim('  Dry runs are not saved. Add --json to keep the plan.'));

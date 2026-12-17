@@ -2,7 +2,7 @@
 import { campfireHome, findProjectRoot, openHome, openProject } from './store.js';
 import { createAdapters, ALIASES } from '../adapters/index.js';
 import { runRelay, DEFAULT_RELAY } from '../core/relay.js';
-import { workingTreeChanges } from './git.js';
+import { headCommit, workingTreeChanges } from './git.js';
 import { availability } from '../core/adapter.js';
 import { evaluateBudget, parseLimit } from '../core/budget.js';
 import { eligibility } from '../core/router.js';
@@ -146,7 +146,8 @@ export async function startRun(app, opts) {
       cwd: root,
       dryRun: opts.dryRun,
       signal: opts.signal,
-      enrichHandoff: () => workingTreeChanges(root),
+      beforeEdit: () => headCommit(root),
+      enrichHandoff: ({ base }) => workingTreeChanges(root, base),
       onEvent: (e) => {
         // Keep the saved run current so `campfire report` and the UI see progress.
         if (!opts.dryRun && (e.type === 'run:start' || e.type === 'step:end' || e.type === 'step:start')) {

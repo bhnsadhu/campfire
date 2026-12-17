@@ -63,20 +63,36 @@ export function eligibility(c, a, b, role) {
 }
 
 /**
+ * @typedef {object} PastStep a step already routed in this run
+ * @property {string} connectionId
+ * @property {string} role
+ * @property {boolean} edited  it could change files
+ */
+
+/** A review by the agent that made the change is the last resort within a billing tier. */
+const OWN_WORK_PENALTY = 6;
+/** Each earlier step an agent took in this run, so equal agents share the work. */
+const SPREAD_PENALTY = 1;
+
+/**
  * Pick the connection for a step. Prefers free over subscription over paid,
- * then the most known headroom, then the user's own ordering.
+ * then the most known headroom, then a second opinion and an even share of the
+ * run, then the user's own ordering. Billing tier always wins: campfire never
+ * picks a costlier plan just to get a different reviewer.
  * @param {object} input
  * @param {{ agent: string, role: string, fallback: 'none'|'free' }} input.step
  * @param {Connection[]} input.connections in user preference order
  * @param {Record<string, Availability>} input.availability
  * @param {Record<string, BudgetStatus>} input.budgets
  * @param {Set<string>} [input.exclude] connection ids already tried
+ * @param {PastStep[]} [input.history] earlier steps of this run, in order
  * @returns {Route}
  */
-export function routeStep({ step, connections, availability, budgets, exclude = new Set() }) {
+export function routeStep({ step, connections, availability, budgets, exclude = new Set(), history = [] }) {
   /** @type {Candidate[]} */
   const candidates = [];
   const pinned = step.agent !== 'auto' ? connections.find((c) => c.id === step.agent) : undefined;
+  const builder = step.role === 'review' ? [...history].reverse().find((h) => h.edited)?.connectionId : undefined;
 
   if (step.agent !== 'auto' && !pinned) {
     return { connection: null, candidates, summary: `no connection named "${step.agent}"` };
@@ -104,11 +120,15 @@ export function routeStep({ step, connections, availability, budgets, exclude = 
     }
     const h = headroom(b);
     const pinBonus = pinned && c.id === pinned.id ? 1000 : 0;
-    const score = pinBonus + TIER_SCORE[c.billing] + (h === null ? 0.5 : h) * 5 - index * 0.01;
+    const ownWork = builder !== undefined && c.id === builder;
+    const used = history.filter((x) => x.connectionId === c.id).length;
+    const score = pinBonus + TIER_SCORE[c.billing] + (h === null ? 0.5 : h) * 5 - (ownWork ? OWN_WORK_PENALTY : 0) - used * SPREAD_PENALTY - index * 0.01;
     const why = [...reasons];
     if (eligible) {
       why.push(billingLabel(c.billing));
       why.push(h === null ? 'headroom unknown' : `${Math.round(h * 100)}% of tightest limit left`);
+      if (ownWork) why.push('reviewing its own change');
+      else if (builder !== undefined) why.push(`second opinion on ${builder}'s change`);
     }
     candidates.push({ id: c.id, eligible, score: eligible ? score : 0, reasons: why });
   });

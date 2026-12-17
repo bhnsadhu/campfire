@@ -76,7 +76,7 @@ export function availability(partial) {
 
 /** Patterns CLIs print when a plan's usage limit is hit. */
 export const QUOTA_PATTERN =
-  /(usage limit|rate limit|rate_limit|quota|too many requests|\b429\b|limit reached|limit exceeded|out of (?:extra )?usage|credits? (?:exhausted|depleted)|resource_exhausted)/i;
+  /(usage limit|rate limit|rate_limit|quota|too many requests|\b429\b|out of (?:extra )?usage|credits? (?:exhausted|depleted|used up)|resource_exhausted|(?:5-hour|weekly|daily|monthly|session|plan) limit)/i;
 
 /**
  * @param {string} text

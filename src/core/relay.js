@@ -162,6 +162,8 @@ function cap(text) {
  * @param {(e: RelayEvent) => void} [input.onEvent]
  * @param {() => number} [input.now]
  * @param {() => string} [input.newId]
+ * @param {(info: { step: Step, record: StepRecord }) => Promise<string | null>} [input.enrichHandoff]
+ *   called after a successful edit step; its text is appended to the handoff
  * @returns {Promise<RunRecord>}
  */
 export async function runRelay(input) {
@@ -356,6 +358,15 @@ export async function runRelay(input) {
         rec.status = 'ok';
         rec.error = null;
         handoff = makeHandoff({ stepId: step.id, role: step.role, connectionId: c.id, text: result.text });
+        if (step.permissions === 'edit' && input.enrichHandoff) {
+          // Agents describe their changes; campfire also attaches what actually changed.
+          try {
+            const extra = await input.enrichHandoff({ step, record: rec });
+            if (extra) handoff = { ...handoff, summary: `${handoff.summary}\n\n### What changed (checked by campfire)\n\n${extra}` };
+          } catch {
+            rec.warnings.push('could not read the working tree changes for the handoff');
+          }
+        }
         rec.handoff = handoff;
         emit({ type: 'step:end', run, step: rec });
         done = true;

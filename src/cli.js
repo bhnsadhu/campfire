@@ -5,22 +5,19 @@ import { readFile, mkdtemp, rm, mkdir, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, basename } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { openApp, requireProject, checkAll, chooseSteps, startRun, UserError } from './node/app.js';
+import { openApp, requireProject, checkAll, chooseSteps, startRun, UserError, agentRows, detectInstalled, statusSnapshot, connectAgent, disconnectAgent, listRuns, stepsEdit } from './node/app.js';
 import { openProject, openHome, campfireHome } from './node/store.js';
-import { findExecutable } from './node/process.js';
 import { syncContextFiles, TARGETS } from './node/sync.js';
 import { palette, supportsColor, FLAME, pad, truncate, indent } from './node/term.js';
-import { ALIASES, PROVIDER_IDS } from './adapters/index.js';
 import { PAID_ENV as CLAUDE_PAID } from './adapters/claude-code.js';
 import { PAID_ENV as CODEX_PAID } from './adapters/codex.js';
 import { PAID_ENV as GEMINI_PAID } from './adapters/gemini.js';
 import { PAID_ENV as CURSOR_PAID } from './adapters/cursor.js';
-import { evaluateBudget, parseLimit, formatLimit } from './core/budget.js';
-import { eligibility } from './core/router.js';
+import { formatLimit } from './core/budget.js';
 import { renderRun, renderUsage, usageSummary } from './core/report.js';
 import { formatMeasured, formatTotal } from './core/measure.js';
 import { billingLabel } from './core/usage.js';
-import { PROVIDERS, providerFacts, suggest } from './core/catalog.js';
+import { providerFacts, suggest } from './core/catalog.js';
 import { demoCrew } from './core/mock-adapter.js';
 import { DEFAULT_RELAY } from './core/relay.js';
 import { parseFrontmatter } from './core/frontmatter.js';
@@ -232,24 +229,9 @@ function providerName(conn) {
 
 /** @param {App} app @param {Flags} flags */
 async function home(app, flags) {
-  const connections = await app.home.loadConnections();
-  const [avail, ledger] = await Promise.all([checkAll(app, connections), app.home.readLedger()]);
-  const now = Date.now();
-  const found = await detectInstalled(app, connections);
-  const memoryCount = app.project ? (await app.project.loadMemory()).length : 0;
-  const skillCount = app.project ? (await app.project.loadSkills()).length : 0;
-  const last = app.project ? await app.project.loadRun('last') : null;
-
-  const rows = connections.map((conn) => {
-    const a = avail[conn.id];
-    const b = evaluateBudget(conn, ledger, now);
-    const e = eligibility(conn, a, b, conn.roles[0] ?? 'plan');
-    return { connection: conn, availability: a, budget: b, ready: e.eligible, reasons: e.reasons };
-  });
-
-  if (flags.json) {
-    return json({ project: app.root, connections: rows, detected: found, memory: memoryCount, skills: skillCount, lastRun: last ? { id: last.id, status: last.status, task: last.task } : null });
-  }
+  const snap = await statusSnapshot(app);
+  if (flags.json) return json(snap);
+  const { connections: rows, detected: found, memory: memoryCount, skills: skillCount, lastRun: last } = snap;
 
   out(`${FLAME} ${c.bold('campfire')}  ${c.dim(app.root ?? 'no campfire in this folder yet')}`);
   out();
@@ -272,7 +254,7 @@ async function home(app, flags) {
     out(c.bold('  Last run'));
     const t = last.totals;
     const tokens = t ? formatTotal({ ...t.inputTokens, value: t.inputTokens.value + t.outputTokens.value, complete: t.inputTokens.complete && t.outputTokens.complete }, 'tokens') : '-';
-    out(`    ${last.status} · ${last.steps.length} steps · ${tokens} tokens · ${c.dim(truncate(last.task.split('\n')[0], 60))}`);
+    out(`    ${last.status} · ${last.steps} steps · ${tokens} tokens · ${c.dim(truncate(last.task.split('\n')[0], 60))}`);
     out();
   }
   out(`  ${c.dim('Next:')} ${nextHint(app, rows.length, found.length, memoryCount)}`);
@@ -290,26 +272,6 @@ function nextHint(app, connected, found, memories) {
   if (connected === 0) return `install an agent CLI you like, or try ${c.bold('campfire demo')} first`;
   if (memories === 0) return `${c.bold('campfire memory add "Stack" "what every agent should know"')}`;
   return `${c.bold('campfire run "describe a task"')}`;
-}
-
-/**
- * Agent CLIs on PATH that aren't connected yet.
- * @param {App} app
- * @param {Connection[]} connections
- */
-async function detectInstalled(app, connections) {
-  const have = new Set(connections.map((x) => x.provider));
-  const found = [];
-  for (const p of PROVIDERS) {
-    if (have.has(p.id) || p.binaries.length === 0) continue;
-    for (const b of p.binaries) {
-      if (await findExecutable(b, app.env)) {
-        found.push({ provider: p.id, binary: b, alias: p.id === 'claude-code' ? 'claude' : p.id });
-        break;
-      }
-    }
-  }
-  return found;
 }
 
 // ── init ──────────────────────────────────────────────────────────────────────
@@ -341,15 +303,7 @@ async function init(app, flags) {
 
 /** @param {App} app @param {Flags} flags */
 async function agents(app, flags) {
-  const connections = await app.home.loadConnections();
-  const [avail, ledger] = await Promise.all([checkAll(app, connections), app.home.readLedger()]);
-  const now = Date.now();
-  const rows = connections.map((conn) => {
-    const a = avail[conn.id];
-    const b = evaluateBudget(conn, ledger, now);
-    const e = eligibility(conn, a, b, conn.roles[0] ?? 'plan');
-    return { connection: conn, availability: a, budget: b, ready: e.eligible, reasons: e.reasons };
-  });
+  const rows = await agentRows(app);
   if (flags.json) return json(rows);
   if (rows.length === 0) return void out(`Nobody around the fire yet. ${c.bold('campfire connect claude')} or ${c.bold('campfire suggest')}.`);
   for (const r of rows) {
@@ -368,57 +322,23 @@ async function agents(app, flags) {
 async function connect(app, args, flags) {
   const name = args[0];
   if (!name) throw new UserError(COMMAND_HELP.connect);
-  const provider = ALIASES[name.toLowerCase()] ?? (PROVIDER_IDS.includes(name) ? name : null);
-  const connections = await app.home.loadConnections();
-  const existingById = connections.find((x) => x.id === name);
-  const resolvedProvider = provider ?? existingById?.provider;
-  if (!resolvedProvider) throw new UserError(`Unknown agent "${name}". Try claude, codex, gemini, cursor or mock.`);
-  const id = flags.id ?? existingById?.id ?? connections.find((x) => x.provider === resolvedProvider)?.id ?? (resolvedProvider === 'claude-code' ? 'claude' : resolvedProvider);
-  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(id)) throw new UserError(`Bad id "${id}". Use letters, numbers, dots and dashes.`);
-  const facts = providerFacts(resolvedProvider);
-
-  /** @type {Connection} */
-  const conn = connections.find((x) => x.id === id) ?? {
-    id,
-    provider: resolvedProvider,
-    label: facts?.name ?? (resolvedProvider === 'mock' ? 'Mock agent' : resolvedProvider),
-    billing: resolvedProvider === 'mock' ? 'free' : 'unknown',
-    limits: [],
-    allowPaid: false,
-    enabled: true,
-    roles: [],
-  };
-  if (flags.billing) {
-    if (!['free', 'subscription', 'api-key'].includes(flags.billing)) throw new UserError('--billing must be free, subscription or api-key');
-    conn.billing = /** @type {Connection['billing']} */ (flags.billing);
-  }
-  if (flags['allow-paid']) {
-    if (conn.billing !== 'api-key') throw new UserError('--allow-paid only applies to --billing api-key connections.');
-    conn.allowPaid = true;
-  }
-  if (flags['confirm-billing']) conn.billingConfirmed = true;
-  if (flags.label) conn.label = flags.label;
-  if (flags.plan) conn.plan = flags.plan;
-  if (flags.model) conn.model = flags.model;
-  if (flags.roles) conn.roles = list(flags.roles);
-  if (flags.command) conn.options = { ...(conn.options ?? {}), command: flags.command };
-  if (flags.disable) conn.enabled = false;
-  if (flags.enable) conn.enabled = true;
-  if (flags.limit) conn.limits = flags.limit.includes('none') ? [] : flags.limit.map(parseLimit);
-
-  const adapter = app.adapters[conn.provider];
-  const a = await adapter.check(conn);
-  if (!flags.billing && a.detectedBilling !== 'unknown') conn.billing = a.detectedBilling;
-  if (!flags.label && a.plan && conn.label === facts?.name) conn.label = `${facts.name} (${a.plan})`;
-
-  const next = connections.filter((x) => x.id !== conn.id);
-  next.push(conn);
-  await app.home.saveConnections(next);
-  const ledger = await app.home.readLedger();
-  const e = eligibility(conn, a, evaluateBudget(conn, ledger, Date.now()), conn.roles[0] ?? 'plan');
+  const result = await connectAgent(app, name, {
+    id: flags.id,
+    label: flags.label,
+    billing: flags.billing,
+    confirmBilling: flags['confirm-billing'],
+    plan: flags.plan,
+    limits: flags.limit,
+    roles: flags.roles ? list(flags.roles) : undefined,
+    model: flags.model,
+    allowPaid: flags['allow-paid'] ? true : undefined,
+    command: flags.command,
+    enabled: flags.disable ? false : flags.enable ? true : undefined,
+  });
+  const { connection: conn, availability: a, isNew, facts } = result;
+  const e = { eligible: result.ready, reasons: result.reasons };
   if (flags.json) return json({ connection: conn, availability: a, ready: e.eligible, reasons: e.reasons });
 
-  const isNew = !connections.some((x) => x.id === conn.id);
   out(`${e.eligible ? c.green('✓') : c.yellow('○')} ${c.bold(conn.label)} ${isNew ? 'joined the campfire' : 'updated'} as ${c.bold(conn.id)}`);
   out(`  billing: ${billingLabel(conn.billing)}${a.detectedBilling !== 'unknown' ? c.dim(' (reported by the CLI)') : conn.billingConfirmed ? c.dim(' (confirmed by you)') : ''}`);
   for (const n of a.notes) out(c.dim(`  · ${n}`));
@@ -439,9 +359,7 @@ async function connect(app, args, flags) {
 async function disconnect(app, args, flags) {
   const id = args[0];
   if (!id) throw new UserError('Usage: campfire disconnect <id>');
-  const connections = await app.home.loadConnections();
-  if (!connections.some((x) => x.id === id)) throw new UserError(`No connection "${id}".`);
-  await app.home.saveConnections(connections.filter((x) => x.id !== id));
+  await disconnectAgent(app, id);
   if (flags.json) return json({ removed: id });
   out(`${c.dim('○')} ${id} left the campfire. Its usage history stays in the ledger. Your agent's own login is untouched.`);
 }
@@ -532,7 +450,7 @@ async function run(app, args, flags) {
     out(c.dim(`  ${truncate(task.split('\n')[0], 100)}`));
     out();
   }
-  const edits = steps.some((s) => (s.permissions ?? (s.role === 'build' || s.role === 'fix' ? 'edit' : 'read-only')) === 'edit');
+  const edits = stepsEdit(steps);
   if (!dryRun && edits && !flags.yes && process.stdin.isTTY && process.stdout.isTTY && !flags.json) {
     const ok = await confirm(`  Agents will edit files in ${c.bold(app.root ?? '')}. They use your own plans; paid usage stays off. Start?`);
     if (!ok) return void out(c.dim('  Nothing ran.'));
@@ -670,10 +588,8 @@ async function report(app, args, flags) {
 
 /** @param {App} app @param {Flags} flags */
 async function runs(app, flags) {
-  const { project } = requireProject(app);
-  const ids = (await project.listRunIds()).slice(0, 20);
-  const records = (await Promise.all(ids.map((id) => project.loadRun(id)))).filter((x) => x !== null);
-  if (flags.json) return json(records.map((r) => ({ id: r.id, status: r.status, task: r.task, steps: r.steps.length, startedAt: r.startedAt })));
+  const records = await listRuns(app);
+  if (flags.json) return json(records);
   if (records.length === 0) return void out('No runs yet.');
   for (const r of records) out(`${pad(r.id, 24)} ${pad(r.status, 10)} ${c.dim(truncate(r.task.split('\n')[0], 70))}`);
 }

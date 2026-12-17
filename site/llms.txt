@@ -15,7 +15,7 @@ Ask the user before installing anything, and never sign in to an agent service f
 4. Connect agents the user is already signed in to: `campfire connect claude`, `campfire connect codex`. Campfire checks sign-in and billing with each CLI's own status command. If it says billing is unknown, ask the user how that agent is billed, then run `campfire connect <agent> --billing free|subscription --confirm-billing`.
 5. Share what every agent should know: `campfire memory add "<title>" "<text>"`
 6. Run a task through plan, build and review: `campfire run "<task>"` (add `--dry-run` to preview the routing without calling any agent)
-7. Optional, campfire's tools and skills inside the agents, as a plugin. Claude Code: `claude plugin marketplace add bhnsadhu/campfire`, then `claude plugin install campfire@campfire`. Codex (needs step 2): `codex plugin marketplace add bhnsadhu/campfire`, then `codex plugin add campfire@campfire`. Without plugins: `claude mcp add --scope user campfire -- campfire mcp`, or `codex mcp add campfire -- campfire mcp` plus `tool_timeout_sec = 900` under `[mcp_servers.campfire]` in `~/.codex/config.toml`.
+7. Optional, campfire's tools and skills inside the agents, as a plugin. Claude Code: `claude plugin marketplace add bhnsadhu/campfire`, then `claude plugin install campfire@campfire`. Codex: `codex plugin marketplace add bhnsadhu/campfire`, then `codex plugin add campfire@campfire`. Without plugins: `claude mcp add --scope user campfire -- campfire mcp`, or `codex mcp add campfire -- campfire mcp` plus `tool_timeout_sec = 900` under `[mcp_servers.campfire]` in `~/.codex/config.toml`.
 
 ## Docs
 

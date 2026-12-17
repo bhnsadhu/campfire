@@ -29,13 +29,16 @@ test('the Claude Code plugin runs its own copy of campfire', async () => {
   assert.equal(server.args[1], 'mcp');
 });
 
-test('the Codex plugin runs the installed CLI with room for long asks', async () => {
+test('the Codex plugin starts campfire with npx, with room for long asks', async () => {
   const pkg = await json('package.json');
   const codex = await json('.codex-plugin/plugin.json');
   const server = codex.mcpServers.campfire;
-  // Codex doesn't expand a plugin-root variable, and starts servers in the session folder.
-  assert.ok(Object.hasOwn(pkg.bin, server.command));
-  assert.deepEqual(server.args, ['mcp']);
+  // Codex's plugin manifest can't point a server at the plugin's own files, so it
+  // fetches campfire from the repo with npx; nothing needs installing globally.
+  assert.equal(server.command, 'npx');
+  const spec = `github:${pkg.repository.url.match(/github\.com\/([^/]+\/[^/.]+)/)[1]}`;
+  assert.deepEqual(server.args, ['-y', spec, 'mcp']);
+  assert.ok(server.startup_timeout_sec >= 30, 'the first start downloads campfire');
   assert.ok(server.tool_timeout_sec >= 600, 'Codex stops tools after 60s by default');
   assert.ok(codex.interface.defaultPrompt.length <= 3);
   assert.ok(codex.interface.defaultPrompt.every((p) => p.length <= 512));

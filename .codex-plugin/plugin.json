@@ -2,12 +2,24 @@
   "name": "campfire",
   "version": "0.1.0",
   "description": "Your coding agents share project memory and skills, ask each other for reviews, and stay inside the plans you already pay for.",
-  "keywords": ["multi-agent", "claude-code", "memory", "skills", "review", "usage"],
+  "keywords": [
+    "multi-agent",
+    "claude-code",
+    "memory",
+    "skills",
+    "review",
+    "usage"
+  ],
   "skills": "./skills",
   "mcpServers": {
     "campfire": {
-      "command": "campfire",
-      "args": ["mcp"],
+      "command": "npx",
+      "args": [
+        "-y",
+        "github:bhnsadhu/campfire",
+        "mcp"
+      ],
+      "startup_timeout_sec": 60,
       "tool_timeout_sec": 900
     }
   },

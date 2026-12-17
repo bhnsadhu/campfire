@@ -29,12 +29,11 @@ Or inside a session: `/plugin marketplace add bhnsadhu/campfire`, then `/plugin 
 **Codex**
 
 ```sh
-npm install -g github:bhnsadhu/campfire
 codex plugin marketplace add bhnsadhu/campfire
 codex plugin add campfire@campfire
 ```
 
-Codex starts plugin servers in your session's folder but can't point them at the plugin's own files, so its plugin runs the `campfire` you installed. The plugin already raises Codex's 60-second tool limit to 15 minutes for `campfire_ask`. Use the skill as `$second-opinion`.
+Codex can't point a plugin's server at the plugin's own files, so the plugin starts campfire with `npx github:bhnsadhu/campfire mcp`. Node 22 or later is all it needs, nothing is installed globally, and the first start takes a few seconds while npx downloads it. The plugin also raises Codex's 60-second tool limit to 15 minutes for `campfire_ask`. Use the skill as `$second-opinion`.
 
 Start a new session after installing, so the agent loads the skills.
 

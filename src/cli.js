@@ -138,8 +138,7 @@ agent for a read-only second opinion.
 Easiest, as a plugin (adds the tools and a second-opinion skill):
   Claude Code:   claude plugin marketplace add bhnsadhu/campfire
                  claude plugin install campfire@campfire
-  Codex:         npm install -g github:bhnsadhu/campfire   (Codex runs this copy)
-                 codex plugin marketplace add bhnsadhu/campfire
+  Codex:         codex plugin marketplace add bhnsadhu/campfire
                  codex plugin add campfire@campfire
 
 By hand:

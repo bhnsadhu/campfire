@@ -78,7 +78,7 @@ Sources: [overview](https://docs.grok.com/build/overview), [headless scripting](
 The repo root is a plugin for both agents: `.claude-plugin/plugin.json` for Claude Code, `.codex-plugin/plugin.json` for Codex, and one `.claude-plugin/marketplace.json` that both read (Codex looks there after `.agents/plugins/marketplace.json`, per its source). Each plugin bundles `skills/` and the MCP server.
 
 - **Claude Code:** checked with `claude plugin validate .`, then installed into a throwaway config folder. Both skills loaded, and `claude mcp list` showed the server as connected. No model call.
-- **Codex:** manifest fields, marketplace lookup and `codex plugin marketplace add` / `codex plugin add` come from the openai/codex source (2026-12-17). Not installed live, because Codex isn't installed on the test machine. Codex doesn't expand a plugin-root variable in MCP commands, so its plugin runs the globally installed `campfire mcp`.
+- **Codex:** manifest fields and marketplace lookup come from the openai/codex source. Installed live with Codex CLI 0.178.0 into a throwaway `CODEX_HOME` (2026-12-17): `codex plugin marketplace add bhnsadhu/campfire` and `codex plugin add campfire@campfire` worked, the plugin showed as installed and enabled, both skills were cached, and `codex mcp list` showed the server. Codex's plugin manifest can't point a server at the plugin's own files, so the server starts with `npx -y github:bhnsadhu/campfire mcp`; that command answered an MCP handshake and listed all six tools (2.7 s on first start, about 1 s after).
 
 ## Where each agent reads skills
 

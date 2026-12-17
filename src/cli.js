@@ -85,6 +85,7 @@ const HELP = () => `${FLAME} ${c.bold('campfire')}  your AI coding agents, aroun
   ${c.bold('campfire suggest')}              more agents you could connect, free tiers first
   ${c.bold('campfire doctor')}               check your setup
   ${c.bold('campfire ui')}                   open the local dashboard
+  ${c.bold('campfire mcp')}                  campfire's tools inside Claude Code, Codex and other MCP clients
 
   ${c.dim('Add --json to any command for machine-readable output.')}
   ${c.dim('Campfire never stores credentials and never spends money unless you allow it.')}
@@ -128,6 +129,19 @@ Anything that looks like a credential is refused.`,
   skills: `campfire skills add <name> --description "..." [--body text | --file path]
 campfire skills import <path to SKILL.md or its folder>
 campfire skills list | show <name> | rm <name>`,
+  mcp: `campfire mcp
+
+Serves campfire's tools over MCP (stdio) so your agents can use them mid-session:
+read and add shared memory, read skills, check usage, and ask another connected
+agent for a read-only second opinion.
+
+  Install once:  npm install -g github:bhnsadhu/campfire
+  Claude Code:   claude mcp add --scope user campfire -- campfire mcp
+  Codex:         codex mcp add campfire -- campfire mcp
+                 then add tool_timeout_sec = 900 under [mcp_servers.campfire] in
+                 ~/.codex/config.toml (Codex stops tool calls after 60s by default)
+
+Asking never runs inside an agent campfire started, so agents can't loop.`,
   sync: `campfire sync [--targets agents,claude,gemini] [--write]
 
 Shows what would change in AGENTS.md, CLAUDE.md and GEMINI.md; --write applies it.
@@ -187,6 +201,10 @@ async function main() {
       return suggestCmd(app, flags);
     case 'doctor':
       return doctor(app, flags);
+    case 'mcp': {
+      const { serveStdio } = await import('./node/mcp.js');
+      return serveStdio();
+    }
     case 'ui': {
       const { startServer } = await import('./node/server.js');
       return startServer(app, { port: flags.port ? Number(flags.port) : undefined, open: !flags['no-open'] });

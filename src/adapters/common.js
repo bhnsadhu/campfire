@@ -30,7 +30,9 @@ export function varsToRemove(c, paidVars) {
  * @param {NodeJS.ProcessEnv} base
  */
 export function childEnvFor(c, paidVars, base) {
-  return scrubEnv({ ...base, NO_COLOR: '1' }, varsToRemove(c, paidVars));
+  // CAMPFIRE_AGENT marks processes campfire started, so campfire's own MCP
+  // tools inside them won't start more agents.
+  return scrubEnv({ ...base, NO_COLOR: '1', CAMPFIRE_AGENT: '1' }, varsToRemove(c, paidVars));
 }
 
 /**

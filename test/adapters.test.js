@@ -78,6 +78,19 @@ test('claude: ANTHROPIC_API_KEY is removed so -p cannot silently bill the API', 
   }
 });
 
+test('every agent campfire starts is marked, so campfire tools inside it cannot start more agents', async () => {
+  const s = await setup();
+  try {
+    await s.adapters['claude-code'].run(req(conn('claude-code')));
+    await s.adapters.codex.run(req(conn('codex')));
+    const runs = (await s.calls()).filter((x) => x.argv.includes('-p') || x.argv.includes('exec'));
+    assert.ok(runs.length >= 2);
+    for (const r of runs) assert.equal(r.env.CAMPFIRE_AGENT, 'set', r.name);
+  } finally {
+    await s.cleanup();
+  }
+});
+
 test('claude: run parses tokens from modelUsage, cost as an estimate', async () => {
   const s = await setup();
   try {

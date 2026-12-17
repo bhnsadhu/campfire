@@ -124,13 +124,14 @@ export async function chooseSteps(app, opts, connections) {
  * Run a relay with everything wired: ledger in ~/.campfire, runs saved in the
  * project, git changes attached to handoffs.
  * @param {App} app
- * @param {{ task: string, steps: StepSpec[], dryRun?: boolean, signal?: AbortSignal, onEvent?: (e: RelayEvent) => void, maxBudgetUsd?: number, timeoutMs?: number }} opts
+ * @param {{ task: string, steps: StepSpec[], dryRun?: boolean, signal?: AbortSignal, onEvent?: (e: RelayEvent) => void, maxBudgetUsd?: number, timeoutMs?: number, kind?: string, excludeProviders?: string[] }} opts
  * @returns {Promise<RunRecord>}
  */
 export async function startRun(app, opts) {
   const { project, root } = requireProject(app);
-  const connections = await app.home.loadConnections();
-  if (connections.length === 0) throw new UserError('No agents connected yet. Try `campfire connect claude`, or `campfire demo` to see it work with mock agents.');
+  const all = await app.home.loadConnections();
+  if (all.length === 0) throw new UserError('No agents connected yet. Try `campfire connect claude`, or `campfire demo` to see it work with mock agents.');
+  const connections = opts.excludeProviders?.length ? all.filter((c) => !opts.excludeProviders?.includes(c.provider)) : all;
   const [memory, skills] = await Promise.all([project.loadMemory(), project.loadSkills()]);
   const steps = opts.steps.map((s) => ({
     ...s,
@@ -138,30 +139,35 @@ export async function startRun(app, opts) {
     ...(opts.timeoutMs && !s.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
   }));
   let saving = Promise.resolve();
-  const run = await runRelay({
-    task: opts.task,
-    steps,
-    connections,
-    adapters: app.adapters,
-    ledger: { entries: () => app.home.readLedger(), append: (e) => app.home.appendLedger(e) },
-    memory,
-    skills,
-    cwd: root,
-    dryRun: opts.dryRun,
-    signal: opts.signal,
-    enrichHandoff: () => workingTreeChanges(root),
-    onEvent: (e) => {
-      // Keep the saved run current so `campfire report` and the UI see progress.
-      if (!opts.dryRun && (e.type === 'run:start' || e.type === 'step:end' || e.type === 'step:start')) {
-        const snapshot = JSON.parse(JSON.stringify(e.run));
-        saving = saving.then(() => project.saveRun(snapshot)).catch(() => {});
-      }
-      opts.onEvent?.(e);
-    },
-  });
-  await saving;
-  if (!opts.dryRun) await project.saveRun(run);
-  return run;
+  const release = opts.dryRun ? async () => {} : await app.home.registerActive({ kind: opts.kind ?? 'relay', task: opts.task });
+  try {
+    const run = await runRelay({
+      task: opts.task,
+      steps,
+      connections,
+      adapters: app.adapters,
+      ledger: { entries: () => app.home.readLedger(), append: (e) => app.home.appendLedger(e) },
+      memory,
+      skills,
+      cwd: root,
+      dryRun: opts.dryRun,
+      signal: opts.signal,
+      enrichHandoff: () => workingTreeChanges(root),
+      onEvent: (e) => {
+        // Keep the saved run current so `campfire report` and the UI see progress.
+        if (!opts.dryRun && (e.type === 'run:start' || e.type === 'step:end' || e.type === 'step:start')) {
+          const snapshot = JSON.parse(JSON.stringify(e.run));
+          saving = saving.then(() => project.saveRun(snapshot)).catch(() => {});
+        }
+        opts.onEvent?.(e);
+      },
+    });
+    await saving;
+    if (!opts.dryRun) await project.saveRun(run);
+    return run;
+  } finally {
+    await release();
+  }
 }
 
 /**

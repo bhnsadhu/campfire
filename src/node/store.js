@@ -2,6 +2,7 @@
 import { mkdir, readFile, writeFile, rename, readdir, rm, appendFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { join, dirname, resolve } from 'node:path';
 import { parseFrontmatter, stringifyFrontmatter } from '../core/frontmatter.js';
 import { assertNoSecrets } from '../core/redact.js';
@@ -287,7 +288,62 @@ export function openHome(home) {
         return 0;
       }
     },
+
+    /**
+     * Note that this process is running agents, until the returned release()
+     * is called. Agents that campfire starts can see campfire's MCP tools; this
+     * registry is how those tools know not to start more agents (no loops).
+     * @param {{ kind: string, task?: string }} info
+     * @returns {Promise<() => Promise<void>>}
+     */
+    async registerActive(info) {
+      const dir = join(home, 'active');
+      await mkdir(dir, { recursive: true });
+      const file = join(dir, `${process.pid}-${randomUUID()}.json`);
+      const record = { pid: process.pid, kind: info.kind, task: (info.task ?? '').slice(0, 120), startedAt: new Date().toISOString() };
+      await writeFile(file, `${JSON.stringify(record)}\n`, { mode: 0o600 });
+      return async () => {
+        await rm(file, { force: true });
+      };
+    },
+
+    /**
+     * Live registrations; entries left by crashed processes are cleaned up.
+     * @returns {Promise<{ pid: number, kind: string, task: string, startedAt: string }[]>}
+     */
+    async listActive() {
+      const dir = join(home, 'active');
+      let names = [];
+      try {
+        names = await readdir(dir);
+      } catch {
+        return [];
+      }
+      const live = [];
+      for (const name of names.filter((n) => n.endsWith('.json'))) {
+        const file = join(dir, name);
+        try {
+          const record = JSON.parse(await readFile(file, 'utf8'));
+          if (pidAlive(record.pid)) live.push(record);
+          else await rm(file, { force: true });
+        } catch {
+          await rm(file, { force: true });
+        }
+      }
+      return live;
+    },
   };
+}
+
+/** @param {unknown} pid */
+function pidAlive(pid) {
+  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return /** @type {NodeJS.ErrnoException} */ (err).code === 'EPERM';
+  }
 }
 
 /**

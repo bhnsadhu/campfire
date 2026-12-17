@@ -16,7 +16,7 @@
  * @property {{ status: 'yes'|'limited'|'no'|'changed'|'unknown', note: string }} freeTier
  * @property {string} usageReporting    what the CLI's machine output includes
  * @property {string} billingCheck      how campfire tells free/subscription from pay-as-you-go
- * @property {'tested-locally'|'docs-only'|'planned'} adapter
+ * @property {'tested-locally'|'source-checked'|'docs-only'|'planned'} adapter
  * @property {string[]} sources
  * @property {string} verifiedOn
  */
@@ -58,9 +58,15 @@ export const PROVIDERS = [
       note: 'The Codex pricing page lists a Free plan ($0) for "quick coding tasks", with no published allowance.',
     },
     usageReporting: '`codex exec --json` emits turn.completed events with input, cached and output token counts. No cost field.',
-    billingCheck: 'Not verified: campfire asks you to confirm billing. API keys (OPENAI_API_KEY, CODEX_API_KEY) are removed from its environment unless paid usage is on.',
-    adapter: 'docs-only',
-    sources: ['https://learn.chatgpt.com/docs/non-interactive-mode', 'https://learn.chatgpt.com/codex/auth', 'https://learn.chatgpt.com/codex/pricing'],
+    billingCheck: '`codex login status` says "Logged in using ChatGPT" or "API key configured". OPENAI_API_KEY and CODEX_API_KEY are removed from its environment unless paid usage is on.',
+    adapter: 'source-checked',
+    sources: [
+      'https://learn.chatgpt.com/docs/non-interactive-mode',
+      'https://learn.chatgpt.com/codex/auth',
+      'https://learn.chatgpt.com/codex/pricing',
+      'https://github.com/openai/codex/blob/main/codex-rs/exec/src/cli.rs',
+      'https://github.com/openai/codex/blob/main/codex-rs/cli/src/login.rs',
+    ],
     verifiedOn: '2026-12-17',
   },
   {

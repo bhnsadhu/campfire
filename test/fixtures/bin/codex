@@ -5,11 +5,18 @@ log('codex');
 const argv = process.argv.slice(2);
 if (argv[0] === '--version') { console.log('codex-cli 0.99.0'); process.exit(0); }
 if (argv[0] === 'login' && argv[1] === 'status') {
+  // Strings and stream match codex-rs/cli/src/login.rs (stderr).
   if (mode === 'signed-out') { console.error('Not logged in'); process.exit(1); }
-  console.log(process.env.OPENAI_API_KEY ? 'Logged in using an API key - sk-proj-***' : 'Logged in using ChatGPT');
+  if (mode === 'api-key') { console.error('API key configured - sk-proj-***ABCD'); process.exit(0); }
+  console.error('Logged in using ChatGPT');
   process.exit(0);
 }
 if (argv[0] !== 'exec') process.exit(2);
+if (mode === 'no-git') { console.error('Not inside a trusted directory and --skip-git-repo-check was not specified.'); process.exit(1); }
+// `-` means the prompt arrives on stdin.
+let prompt = '';
+if (argv.at(-1) === '-') { for await (const chunk of process.stdin) prompt += chunk; }
+if (!prompt.startsWith('# Campfire relay')) { console.error('fake codex: expected the prompt on stdin'); process.exit(2); }
 const ev = (e) => console.log(JSON.stringify(e));
 ev({ type: 'thread.started', thread_id: 'thread-abc' });
 ev({ type: 'turn.started' });
@@ -19,4 +26,4 @@ if (mode === 'quota') {
 }
 ev({ type: 'item.completed', item: { id: 'i1', type: 'reasoning', text: 'thinking' } });
 ev({ type: 'item.completed', item: { id: 'i2', type: 'agent_message', text: 'Built it.\n\n## Handoff\n- Done: build' } });
-ev({ type: 'turn.completed', usage: { input_tokens: 24763, cached_input_tokens: 24448, output_tokens: 122, reasoning_output_tokens: 10 } });
+ev({ type: 'turn.completed', usage: { input_tokens: 24763, cached_input_tokens: 24448, cache_write_input_tokens: 0, output_tokens: 122, reasoning_output_tokens: 10 } });

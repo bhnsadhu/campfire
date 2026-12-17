@@ -163,12 +163,14 @@ test('codex: JSONL events become text, tokens and a thread id; cost stays unknow
     assert.match(r.text, /Built it/);
     assert.deepEqual(r.usage.inputTokens, { known: true, value: 315, source: 'reported' });
     assert.deepEqual(r.usage.cachedInputTokens, { known: true, value: 24448, source: 'reported' });
-    assert.deepEqual(r.usage.outputTokens, { known: true, value: 132, source: 'reported' });
+    assert.deepEqual(r.usage.outputTokens, { known: true, value: 122, source: 'reported' }, 'reasoning tokens are already inside output_tokens');
     assert.equal(r.usage.costUsd.known, false);
     const calls = await s.calls();
     assert.ok(calls.every((call) => call.env.OPENAI_API_KEY === 'unset'));
     const exec = calls.find((call) => call.argv[0] === 'exec');
     assert.deepEqual(exec.argv.slice(0, 4), ['exec', '--json', '--sandbox', 'workspace-write']);
+    assert.equal(exec.argv.at(-1), '-', 'prompt goes over stdin');
+    assert.ok(!exec.argv.some((a) => a.includes('Campfire relay')), 'prompt is not on the command line');
   } finally {
     await s.cleanup();
   }
@@ -189,8 +191,25 @@ test('codex: quota and signed-out states', async () => {
   } finally {
     await out.cleanup();
   }
-  assert.equal(codex.parseLoginStatus('Logged in using an API key - sk-…', 0, 'free').billing, 'api-key');
+  assert.equal(codex.parseLoginStatus('API key configured - sk-proj-***ABCD', 0, 'free').billing, 'api-key');
+  assert.equal(codex.parseLoginStatus('Logged in using Amazon Bedrock API key', 0, 'free').billing, 'api-key');
+  assert.equal(codex.parseLoginStatus('Logged in using personal access token', 0, 'free').billing, 'unknown');
   assert.equal(codex.parseLoginStatus('something new', 0, 'free').billing, 'unknown');
+  const key = await setup({ FAKE_MODE: 'api-key' });
+  try {
+    const a = await key.adapters.codex.check(conn('codex', { billing: 'free' }));
+    assert.equal(a.detectedBilling, 'api-key');
+    assert.doesNotMatch(JSON.stringify(a), /ABCD/, 'masked key is never kept');
+  } finally {
+    await key.cleanup();
+  }
+  const noGit = await setup({ FAKE_MODE: 'no-git' });
+  try {
+    const r = await noGit.adapters.codex.run(req(conn('codex')));
+    assert.match(r.error?.message ?? '', /git repository/);
+  } finally {
+    await noGit.cleanup();
+  }
 });
 
 test('gemini: stats tokens are read when present and unknown when not', async () => {
